@@ -1,0 +1,21 @@
+[package]
+name = "wm-automation"
+description = "自动化层：批处理 / 监听 / 门禁 / 基准 / 资产流水线 / 自检。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_automation"
+path = "src/lib.rs"
+
+[features]
+default = []
+rayon = ["dep:rayon"]
+
+[dependencies]
+wm-core.workspace = true
+wm-testkit.workspace = true
+rayon = { version = "1", optional = true }

@@ -1,0 +1,21 @@
+[package]
+name = "wm-wasm"
+description = "WASM 宿主（wasm-bindgen）：clean(text, aggressive, learn_db) → WmResult。Worker 友好，无阻塞 IO。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_wasm"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+wm-core.workspace = true
+wasm-bindgen = { version = "0.2", optional = true }

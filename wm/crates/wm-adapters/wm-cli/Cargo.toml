@@ -1,0 +1,16 @@
+[package]
+name = "wm-cli"
+description = "命令行宿主：进度条 + 分级清单 + dry-run。仅消费核心 DTO，经 UiHost 回调。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "wm"
+path = "src/main.rs"
+
+[dependencies]
+wm-core.workspace = true
+wm-assets.workspace = true

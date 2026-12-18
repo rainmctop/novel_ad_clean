@@ -1,0 +1,20 @@
+[package]
+name = "wm-testkit"
+description = "测试工具：黄金向量加载器、FP 语料表、属性测试、增补平面索引往返测试。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_testkit"
+path = "src/lib.rs"
+
+[features]
+default = []
+serde = ["dep:serde", "wm-core/serde"]
+
+[dependencies]
+wm-core.workspace = true
+serde = { version = "1", features = ["derive"], optional = true }

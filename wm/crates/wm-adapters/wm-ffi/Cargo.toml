@@ -1,0 +1,16 @@
+[package]
+name = "wm-ffi"
+description = "C ABI 宿主：供其他语言调用，明确所有权与释放约定。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_ffi"
+crate-type = ["staticlib", "cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+wm-core.workspace = true

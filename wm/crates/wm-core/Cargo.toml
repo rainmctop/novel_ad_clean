@@ -1,0 +1,25 @@
+[package]
+name = "wm-core"
+description = "UI/IO 无关、零外部依赖的判定核心：契约先行，业务逻辑逐层填充。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_core"
+path = "src/lib.rs"
+
+[features]
+default = []
+# 序列化 DTO（离线训练/tools 侧共享冻结结构）。默认关闭以维持零依赖。
+serde = ["dep:serde"]
+# 结构化观测（仅入口/批处理打点，热路径禁用）。默认关闭。
+tracing = ["dep:tracing"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+tracing = { version = "0.1", optional = true }
+
+[dev-dependencies]
