@@ -1,0 +1,438 @@
+首轮只要框架！！！
+
+## 0. 角色与任务
+
+你是资深 Rust 系统架构师 + 中文 NLP 工程师。请为一个**小说 TXT 混淆水印清除系统**搭建科学、工业化、可演进的代码框架。要求：分层清晰、契约先行、UI 无关、可测试、可观测、性能极致。**先产出骨架与契约，再逐层填充实现**，禁止一次性堆砌单文件。
+
+---
+
+## 1. 领域知识（必须内化，不可自行简化）
+
+### 1.1 水印形态学
+
+水印本质是 **QQ 群号（9–10 位）的逐位混淆编码**，插入在正常散文句子中间。同一群号每次注入的**字面完全不同**，但解码值相同。这是最重要的判别特征。
+
+六轴编码：
+
+| 轴 | 例 |
+|---|---|
+| 汉字同音 | `吴yi气爸·巴⊙棋熘异` → 517880761 |
+| 编码数字 | ①⑵⒋Ⅵ〩𝟔⓶➇㈠㊀ |
+| 罗马 | Ⅵ Ⅸ / IX VI VII（需词边界，排除 I/V 本身） |
+| 拼音 | jiu liu san si wu qi ba er yi ling qun liao |
+| 异体同形 | 西里尔 і е а у ј ӏ / 希腊 η ο ν υ ω / 切罗基 ᎥꮩᏅᖇ / 卢恩 ᚱ / 古意大利 𐌍𐌾𐍅𐍇 / 利西亚 𐊈 / 数学字母 𝝇𝝉𝛴𝓒𝖅 |
+| 隐形控制 | U+200B–200F、202A–202E、2060–2064、FEFF、00AD、034F、0300–036F、FE00–FE0F、302A–302F、E0000–E007F |
+
+噪声：ASCII 标点、空格、装饰符号（∞∆ↀ〆〣〽）、未知生僻字。
+
+品牌锚点族：`月漪/玥漪/越漪/悦怡/栎怡/阅-yi/yuе漪/Oe漪/е漪`、`灵梦/靈夢/lingmeng`、`群聊/裙聊/君羊/宭撩`、`首发`。
+
+### 1.2 必须保护的正常内容（历史误删清单，全部作为回归负样本）
+
+| 类别 | 实例 |
+|---|---|
+| 颜文字 | `Σ(°△°|||)` `(இ д இ)` `(⊙.⊙)ა` `≧▽≦` `⊙▽⊙` `→_→` `(≧Ｖ≦＊)/` `ヘ(>_<ヘ)` `ψ(｀′)ψ` `ヾ(@^▽^@)ノ` `ω` 系列 |
+| 版本号 | `V1.0.32` `V1.0.02` `ver.2.333` `V3.012` `V1.314` |
+| 日期占位 | `X月X` `XX年X月` `XX科研XX` `X年X月` |
+| 捐赠者 ID | `XXX702` `4X19` `XY7852` `X87` `wsxrfvyni` `Nxunge` `RFArix` `xiaotou2` `XPD` `YX` `XV` |
+| 数学公式 | `cos2acos2a-sin2a2cos2a-11-2sin2a` |
+| 计量 | `360px` `500ml` `23℃` `43℃` `60℃` `224μg/m3` |
+| 人物名 | `Dr.X` `音溟月` `宝生永梦` |
+| 希腊标签 | `药剂α` `β` `α或是β` |
+| 章节标记 | `partⅡ` `Ⅲ` `Ⅳ` `探路者Ⅲ型` |
+| 游戏术语 | `MAX` `ProMax` `EXP` `LV UP↑↑↑` |
+| 网络用语 | `getdaze√` `X1get√` `xp` `XP` |
+| 物品计数 | `10x10x10` `X1` `X2` `X10` `X12` `X20` `×2` `×3` |
+| 音符/性别 | `♪♫♬` `♂♀` |
+| 日文 | `の` `スサノオ` `しずく` `かり升る` |
+| URL | 完整 `<img src="https://…jpg">` |
+| 屏蔽字 | `傻X` `XXX` `xxxx` `xx路xxx` |
+
+### 1.3 边界过吞历史案例（必须全部修复）
+
+`视线` `一抹` `物皮肤` `尤拉莉亚赶紧转移` `排斥任何植物` `魔力流动`的`流` `还是一点`的`是一` `当务之急`的`务` `靠谱` `条件` `易事` `仙船` `buff` `五荤五素` `转变` `络腮胡` `一边` `义务加` `怕灾难而灾兽就是` `养一奇养山` `植物红花莲灵` `攀升竟是依化龙`
+
+**根因**：这些字（视/一/物/移/流/是/务）都在同音字典里，被当作"水印字符"当作边界锚点，导致中间正常字被圈入删除区。
+
+---
+
+## 2. 架构总纲
+
+```
+L0 语料层    编码探测 → 隐形清除 → 折叠影子串 → BMP分类 → 行签名（全书一次）
+L1 画像层    Pass A：注入密度/周期/字母表/干扰浓度 → 4 种运行模式
+L2 路由层    R1硬豁免 → R2引擎分流 → R3六维仲裁 → R4分级回写
+L3 引擎层    Decode（真值） / Score（嫌疑） / Annotate（边界）  ← 正交，不可互替
+L4 仲裁层    D1语义 D2语用 D3分布 D4拓扑 D5真值 D6形态 → A/B/C/P
+L5 产出层    区间合并 → 一次重建 → 报告 + 学习增量
+L6 适配层    UI Host / CLI / TUI / WASM / FFI（核心 UI 无关）
+L7 自动化层  批处理 / 监听 / 回归门禁 / 基准 / 资产流水线
+```
+
+### 2.1 三引擎职责边界（严禁越界）
+
+| 引擎 | 做 | 不做 |
+|---|---|---|
+| Decode | 六轴记号化、白名单 Exact/Subseq/Repair 匹配、真值对齐定最短段、自举学习 | 判定"是否广告"、无真值时兜底删除 |
+| Score | 正则族+字符贡献计分、行级嫌疑、候选枚举、保护扣分 | 决定边界、执行删除 |
+| Annotate | 12 规则收缩、复核、扩展、尾吸收、强边收束、散文岛截断 | 发起新候选（**有否决权无发起权**） |
+
+### 2.2 六维仲裁
+
+| 维 | 判据 | 输出 |
+|---|---|---|
+| D1 语义连贯 | trigram 流畅度 DP：`argmax logP(prefix)+logP(suffix)`，Witten-Bell 平滑 | [-1,+1] |
+| D2 语用意图 | 句法框架（致谢/系统名/日期/计量/公式/日文/称谓/物品计数） | 命中→硬否决 |
+| D3 韵律分布 | 周期强度 / 连续段占比 / 字面一致率 / 解码一致率 | [-1,+1] |
+| D4 字符拓扑 | Unicode 块跳跃度 / 类别交替率 / 增补平面占比 / 折叠碰撞度 | [-1,+1] |
+| D5 解码真值 | 白名单命中类型 | 命中→短路 A |
+| D6 形态句法 | 词组精确匹配（P1/P2/P3/P4） | [-1,+1] |
+
+**元规则**：否定优先。任一维 -1 需另一维 +1 抵消；两维 -1 直接 Skip。冲突裁决：D3>D5、D4>D5、D1>D5、D6>D3。
+
+### 2.3 分级
+
+| 级 | 条件 | 处置 |
+|---|---|---|
+| A | D5 Exact/Subseq + 标注复核通过 + 长度≥8 | 自动删 |
+| B | 有正则证据 + 分数达阈 + 复核通过 | 默认勾选 |
+| C | 仅字符撞分 / Repair / 长度擦线 / 收束后≤2字 | 人工逐条 |
+| P | 任一硬否决命中 | 永不删，仅记录 |
+
+---
+
+## 3. 工程结构（Cargo Workspace）
+
+```
+wm/
+├── Cargo.toml                    # workspace
+├── crates/
+│   ├── wm-core/                  # 零依赖核心（serde 为 optional feature）
+│   │   ├── src/
+│   │   │   ├── lib.rs
+│   │   │   ├── corpus/           # 编码探测/隐形清除/影子串/BMP表/行索引
+│   │   │   ├── assets/           # 资产加载与指纹校验
+│   │   │   ├── profile/          # Pass A 画像 + 凝聚度 bigram
+│   │   │   ├── engine/
+│   │   │   │   ├── decode/       # 记号化/匹配/自举
+│   │   │   │   ├── score/        # 正则族/计分/候选枚举/保护扣分
+│   │   │   │   └── annotate/     # 12规则/复核/扩展/尾吸收/收束
+│   │   │   ├── arbiter/          # D1..D6 + 加权投票 + 冲突裁决
+│   │   │   ├── router/           # R0..R4
+│   │   │   ├── learn/            # 群号/字形学习、聚类、按书隔离
+│   │   │   ├── report/           # spans/steps/rejects/breakdown
+│   │   │   ├── config/           # 分层配置（所有魔数集中）
+│   │   │   ├── index/            # 码点↔字节↔UTF16 换算
+│   │   │   ├── error.rs
+│   │   │   └── trace.rs          # 结构化增量步骤
+│   ├── wm-assets/                # 内置资产（cutoff/phrases/homo/fold/whitelist）
+│   ├── wm-adapters/
+│   │   ├── wm-cli/
+│   │   ├── wm-tui/               # 预留：ratatui
+│   │   ├── wm-wasm/              # wasm-bindgen
+│   │   └── wm-ffi/               # C ABI，供其他语言宿主
+│   ├── wm-automation/            # 批处理/监听/门禁/基准
+│   └── wm-testkit/               # 黄金向量/回归语料/属性测试
+├── tools/                        # Python 离线（可选）
+│   ├── build_assets.py           # 拼音表/反选截断字/指纹
+│   ├── train_labeler.py          # LightGBM（可选 ML 侧车）
+│   └── export_artifact.py        # 冻结表 + 树模型导出
+├── assets/                       # artifact.json / phrases.toml / protect.toml
+├── tests/
+│   ├── golden/                   # 逐位特征向量
+│   ├── corpus/                   # 干净书 + 水印书 + FP 清单
+│   └── bench/
+└── ui/                           # 预留：Web/桌面宿主，仅消费 DTO
+```
+
+---
+
+## 4. 核心契约（必须先定义，后实现）
+
+### 4.1 索引单位
+
+**规范单位 = Unicode 码点下标**。所有 span 用码点。边界处提供 `codepoint↔byte`、`codepoint↔utf16` 双向换算。增补平面字符（𝝇𐌍Ꮕᖇ𝛴）必须有专项测试。
+
+### 4.2 影子字符
+
+```rust
+pub struct Sch {
+    pub orig: char,        // 原字符
+    pub folded: char,      // 折叠后
+    pub byte: u32,         // 原文字节偏移
+    pub cls: Class,        // 位标志
+    pub digit: Option<Dig> // 数字值 + 系统 + 强度
+}
+pub struct Dig { pub v: u8, pub sys: Sys, pub st: u8 }
+pub enum Sys { Ascii, Encoded, Roman, Pinyin, HanStd, HanVar, HanCommon }
+```
+
+`Class` 位标志：`CORE / SUPP / CUTOFF / ENCODED / EXOTIC / ASCII / SEP / EMOTICON / BRAND / HARD_PUNCT`
+
+### 4.3 引擎 trait
+
+```rust
+pub trait Engine {
+    fn name(&self) -> &'static str;
+    fn run(&mut self, ctx: &LineCtx, assets: &Assets, profile: &Profile)
+        -> EngineOut;
+}
+pub struct EngineOut {
+    pub candidates: Vec<Span>,
+    pub evidence: Evidence,      // 正则命中/字符贡献/解码结果
+    pub rejects: Vec<Reject>,
+    pub steps: Vec<Step>,        // 增量步骤，可审计
+}
+```
+
+### 4.4 仲裁 trait
+
+```rust
+pub trait Dimension {
+    fn id(&self) -> DimId;       // D1..D6
+    fn score(&self, span: &Span, ctx: &LineCtx, ev: &Evidence) -> f32; // [-1,1]
+    fn veto(&self, span: &Span, ctx: &LineCtx) -> bool;
+}
+pub trait Arbiter {
+    fn judge(&mut self, span: Span, ev: &Evidence, profile: &Profile) -> Verdict;
+}
+pub struct Verdict { pub tier: Tier, pub sum: f32, pub votes: [f32;6], pub veto_by: Option<DimId> }
+pub enum Tier { A, B, C, P, Skip }
+```
+
+### 4.5 UI 宿主 trait（核心 UI 无关）
+
+```rust
+pub trait UiHost {
+    fn on_progress(&mut self, p: Progress);
+    fn on_batch(&mut self, items: &[ItemDto]);   // 分级后的候选
+    fn on_report(&mut self, r: &ReportDto);
+    fn request_decision(&mut self, id: ItemId) -> Decision; // Allow/Reject/Adjust(span)
+}
+pub enum Decision { Allow, Reject, Adjust{ start:u32, end:u32 }, Replace(String) }
+```
+
+CLI/TUI/WASM/FFI 各自实现 `UiHost`。**核心不得直接 println / 直接读文件 / 直接依赖任何 UI 库**。
+
+### 4.6 资产提供者
+
+```rust
+pub trait AssetProvider {
+    fn load(&self) -> Result<Assets, Error>;
+    fn fingerprint(&self) -> Fingerprint;  // data_version + pinyin清单 + 字池
+}
+```
+
+内置 `EmbeddedAssets`（include_bytes!）、`FileAssets`、`RemoteAssets`（预留）。指纹失配必须拒绝加载并给出明确错误。
+
+### 4.7 输出 DTO
+
+```rust
+pub struct Span { pub start:u32, pub end:u32, pub text:String }
+pub struct ItemDto {
+    pub id: ItemId, pub line: u32, pub span: Span,
+    pub tier: Tier, pub votes: [f32;6], pub sum: f32,
+    pub decoded: Option<String>, pub match_kind: Option<MatchKind>,
+    pub steps: Vec<Step>, pub context: (String,String), // 前后20字
+}
+pub struct ReportDto {
+    pub items: Vec<ItemDto>, pub rejects: Vec<Reject>,
+    pub protected: Vec<Span>, pub profile: ProfileSummary,
+    pub learn_delta: LearnDelta,   // 仅本次新增
+    pub stats: Stats,
+}
+```
+
+---
+
+## 5. 各层实现规格
+
+### 5.1 corpus
+
+- 编码探测：UTF-8 BOM / UTF-8 / GBK；非法 UTF-8 明确报错不静默丢字
+- 隐形清除：唯一允许的全局改写，返回清除计数
+- **BMP 查表**：`[u8; 65536]` 分类表 + `[u8; 65536]` 数字表，启动时构建一次（~1ms）；增补平面用小型 HashMap
+- **禁止**逐字符线性扫描字典（历史性能瓶颈：2.33M × 200 ≈ 4.7 亿次比较）
+- 影子串**全书构建一次**，所有引擎复用
+- 行签名：构建时同步累积每行 `Class` 的 OR，R1 筛选退化为每行一次位与
+
+### 5.2 profile（Pass A）
+
+统计维度：注入密度、行号差分众数及占比（周期强度）、品牌族集合、编码字母表、ASCII 浓度、颜文字浓度、技术符号浓度、群号谱。
+
+四种模式与调权：
+
+| 模式 | 触发 | Score阈值 | D3权重 | 残留清扫 |
+|---|---|---|---|---|
+| Clean | 密度≈0 且无品牌 | 9 + 必须有正则 | 0.05 | 关闭 |
+| Standard | 密度 0.01–0.05 | 7 | 0.20 | 关闭 |
+| Dense | 密度>0.05 且周期占比>0.6 | 5 | 0.30 | 开启 |
+| Technical | ASCII浓度>0.15 | 7 + PLAIN_CAP=2 | 0.15 | 关闭 |
+
+凝聚度 bigram：低分行统计，`R = freq × total_pairs / (cnt_a × cnt_b) ≥ 20`，`freq ≥ 3`，正则命中区间 ±1 不参与统计（防污染）。用整数比较 `freq*total >= 20*cnt_a*cnt_b` 避免浮点。
+
+### 5.3 Decode
+
+- 六轴记号化（见 1.1）
+- 拼音/罗马 token 需词边界：前后非 `a-zA-HJ-UWYZ`（排除 I/V）。**Rust regex 无 lookaround，必须手写边界检查**，禁止引入 fancy-regex
+- 拼音允许被分隔符劈开后重组（`l|ηg → ling`）
+- 匹配优先级：Exact > Subseq（诱饵≤3）> Repair（等长汉明≤1 或 缺1位子序列）
+- 自举：**仅锚点在场时**学新群号；汉明≤1 聚类；计数≥2 才进可信集；Repair 缺位时若缺口内恰好 1 个未知汉字则记字形观察，取值唯一且≥2 次转正
+
+### 5.4 Score
+
+正则族（6 族，每命中计分上限 3）：品牌 / 灵梦 / 群聊 / 首发·站点 / 拼音数字 / 罗马。骨架折叠**单遍折叠后扫一次**（禁止 64 变体枚举）。
+
+字符贡献（**按字符全行去重**，正则区间内不计）：
+
+| 类型 | 权重 | 上限 |
+|---|---|---|
+| CORE | 1.0 | — |
+| SUPP | 0.99 | — |
+| 其他强字符 | 1.0 | — |
+| 普通数字 | 0.5 | 种类≤3 |
+| 边缘标点 | 0.1 | 个数≤5 |
+
+**`is_strong` 只认 Unicode `No`/`Nl` 或显式数字码区。`Sm`/`So` 一律不算强字符。** 这一条使颜文字/音符/几何图形天然 0 分。
+
+候选枚举：起终点须可扩字符；遇 CUTOFF 立即 break；连续弱字符（正常汉字/中文标点）≥3 break；跨度≤40。双阈值：特殊（有正则或外文≥3）长度 4–29、强字≥1、占比≥0.2；普通长度 8–26、强字≥3、占比≥0.3。
+
+保护扣分：版本号 / 计量 / 日期占位 / 物品计数 / 纯 ASCII 词 / 数学公式 / 颜文字括号对 → 扣分至 0。
+
+### 5.5 Annotate
+
+12 规则迭代收缩（上限 10 轮，命中即 restart，顺序固定）：
+`A常规 → B标点空白 → C2叠字广告头 → P1L → P1R → P2R → P2L → P2LR → P3R → P3L → P4角组合 → C4b语法字 → C5叠词 → C4句首虚词`
+
+P4 角组合：`左外+左内+右内+右外` 拼成词长 2–6，整串精确命中词组表则切内侧；切出字须汉字∪中文标点；切出位不在正则区间。
+
+收缩后复核：非特殊 span 强字数<3 → 整体丢弃 + rejects；长度< min_keep（有正则 2 / 无正则 5）→ 丢弃 + rejects；被丢弃 span 覆盖的正则区记入 dead_regions 不复活。
+
+扩展每侧≤2；`no_regrow` 禁止回拉；词组一致性拦截（拉入字是某词组的尾/头则拒）。尾吸收每侧≤8（ASCII/外文字母/隐形，空白仅在其后仍跟可吸收字符时一并吸收）。
+
+**强边收束（关键修复）**：可作边界锚点 = 异体/编码/罗马/ASCII/非空白符号/品牌/生僻变体(st=2 且非标准数词)。**常用同音字(st=1) 与标准数词（〇零一二三四五六七八九）不可作锚点。**
+
+**散文岛截断**：区间内≥3 连续未知汉字 → 截断至该岛之前，再收束。
+
+### 5.6 残留清扫（严格依附）
+
+必须同时满足才允许：① 本行已有主引擎确认删除；② 待删字符是编码数字或异体字母（非 ASCII、非假名、非 Sm/So）；③ 全书周期已确认且位置吻合；④ 不与相邻字符构成对称/括号闭合。
+
+**理由**：同一机制在密集注入书正确、在技术书错误，缺书级上下文即为误删根源。
+
+### 5.7 arbiter
+
+D1 trigram DP：搜索范围候选 ±6，`O(n·12)`；硬约束——D5 命中的对齐槽位必须落在最终区间内。
+D3 判据：`水印残骸 = 周期高 ∧ 连续低 ∧ 字面异`；`正文符号 = 连续高 ∨ 字面一致高`。
+D4：块跳跃度、类别交替率、增补平面占比、折叠碰撞度。
+
+### 5.8 learn
+
+按书名分库（`<stem>.wm_learn.db`），零依赖文本格式（G/H/P 行）。报告只列**本次新增**（初始快照差集）。禁止跨书共享默认库。
+
+---
+
+## 6. 自动化层（wm-automation）
+
+| 组件 | 职责 |
+|---|---|
+| BatchRunner | 多文件并行（rayon 可选 feature），每文件独立画像与学习库 |
+| Watcher | 目录监听增量处理（预留 trait，默认轮询实现） |
+| CiGate | 干净书零删除门禁 + FP 回归 + 黄金向量比对，任一失败非零退出 |
+| Bench | criterion 风格基准，输出 ns/char、分配次数、峰值内存 |
+| AssetPipeline | 调 tools/ 重建资产 + 指纹 + 版本戳 |
+| SelfTest | 单行命令跑全部回归，**stdout 仅一行 PASS/FAIL**，详情落盘 |
+
+---
+
+## 7. UI 预留
+
+- 核心通过 `UiHost` 回调，**不假设交互形态**
+- 提供 `HeadlessHost`（自动策略：A/B 允许、C 拒绝、P 记录）供批处理与 CI
+- `wm-cli`：进度条 + 分级清单 + dry-run
+- `wm-tui`：预留 ratatui 骨架（列表/预览/逐条决策/撤销栈）
+- `wm-wasm`：`clean(text, aggressive, learn_db) -> WmResult`，字段 output/report/learn/stats；Worker 友好，无阻塞 IO
+- `wm-ffi`：C ABI + 明确所有权约定
+- `ui/` 目录仅放宿主，消费 DTO，不含判定逻辑
+
+---
+
+## 8. 工程约束
+
+| 项 | 要求 |
+|---|---|
+| 语言 | Rust 2021，MSRV 1.74 |
+| 依赖 | wm-core 零依赖（serde/serde_json 为 optional feature `serde`）；禁止 regex/fancy-regex/torch/onnxruntime 进入核心 |
+| 配置 | 全部魔数集中 `config/`，分层覆盖 default→TOML→env→CLI；禁止散落字面量 |
+| 错误 | 手写 error enum + Display，不用 unwrap/expect 于非测试路径 |
+| 观测 | 结构化 `Step`/`Reject` 全量保留；热路径无日志；`tracing` 为可选 feature |
+| 性能 | BMP 查表、影子串一次构建、区间收集末尾一次重建、D5 命中短路重逻辑 |
+| 目标 | 233 万字 native ≤100ms（单线程），WASM ≤150ms；峰值内存 ≤ 文本 3× |
+| 可选 ML | feature `ml`：LightGBM 树推理（阈值按 f64 位模式导出）+ 2 状态 Viterbi；仅作用于候选片段字符，不全书跑 |
+| 一致性 | Python 训练侧与 Rust 推理侧共用**冻结表**；运行时禁止调用 Unicode 库/pypinyin/unidecode，语义全部数据化 |
+
+---
+
+## 9. 验收门禁（一票否决优先）
+
+| 门禁 | 判据 |
+|---|---|
+| **G0 干净书零删除** | 无水印语料删除数 **必须 = 0** |
+| G1 FP 回归 | 1.2 全部类别不被删除 |
+| G2 边界回归 | 1.3 全部案例保留正常字 |
+| G3 黄金向量 | 逐位特征与 Python 侧一致（含增补平面/颜文字/日文/版本号） |
+| G4 召回 | 水印书 span 级 F1 ≥ 0.90 |
+| G5 边界精度 | 精确匹配率 ≥ 0.85（差 1 字算错） |
+| G6 A 级准确率 | ≥ 0.99 |
+| G7 幂等 | 二次运行结果不变 |
+| G8 性能 | 达第 8 节目标 |
+
+`wm-testkit` 必须提供：黄金向量加载器、FP 语料表、property test（任意插入已知群号必被召回）、增补平面索引往返测试。
+
+---
+
+## 10. 禁止事项（历史事故，重犯即失败）
+
+1. **禁止**把 `Sm`/`So` 当强字符（导致颜文字/音符被删）
+2. **禁止**普通数字/边缘标点不去重、无上限（导致长数字串堆分）
+3. **禁止**常用同音字或标准数词作边界锚点（导致 `视线/一抹/物皮肤` 被吞）
+4. **禁止**残留清扫独立启动（技术书误删根源）
+5. **禁止**跨书共享默认学习库；**禁止**报告列出历史库全量群号
+6. **禁止**逐字符线性扫描字典
+7. **禁止**每 pass 重建字符串 / 重复构建影子串
+8. **禁止**核心直接 IO / println / 依赖 UI 库
+9. **禁止**引入 regex crate 处理需 lookaround 的模式
+10. **禁止**用字节或 UTF-16 下标作规范 span 单位
+11. **禁止**无锚点场景学习新群号
+12. **禁止**静默吞掉非法编码字节
+
+---
+
+## 11. 交付顺序
+
+| 阶段 | 交付 |
+|---|---|
+| P0 | workspace 骨架 + 全部 trait/DTO/error/config 契约 + 空实现 + 编译通过 |
+| P1 | corpus（BMP表/影子串/索引换算）+ assets（指纹校验）+ 单元测试 |
+| P2 | Decode + Score + 单元测试 |
+| P3 | Annotate 12 规则 + 强边收束 + 散文岛截断 + G2 回归 |
+| P4 | profile + arbiter 六维 + router 四路由 + G0/G1 门禁 |
+| P5 | learn + report + HeadlessHost + wm-cli + SelfTest |
+| P6 | automation（Batch/CiGate/Bench）+ G3–G8 |
+| P7 | wm-wasm + wm-tui/wm-ffi 骨架 + ui/ 占位 |
+| P8 | 可选 tools/ + feature `ml` |
+
+**每阶段结束必须：编译通过 + 已有门禁全绿 + 列出新增/变更契约。** 不得跳阶段，不得在 P0 塞业务逻辑。
+
+---
+
+## 12. 输出要求
+
+首轮请只输出：
+1. 完整目录树
+2. 全部 `Cargo.toml`
+3. `wm-core` 的 trait / DTO / error / config 定义（可编译，函数体 `todo!()`）
+4. `wm-testkit` 的黄金向量与 FP 语料 schema
+5. 一句话说明各模块边界与依赖方向
+
+确认骨架后再进入 P1。
