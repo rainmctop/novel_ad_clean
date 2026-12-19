@@ -35,25 +35,32 @@ impl CutoffSet {
 ///
 /// 语义特殊（S2）：**只进 `is_strong`**（使候选枚举的边缘锚点/强字统计 `ws` 纳入），
 /// 但在 `char_contributions` 中**权重 0**（不加分），以免普通散文普涨越过怀疑阈值。
+///
+/// `digits`：其中属数字同音字者（另/零/五/伊/衣/依/散/叁/伞/六/柳/溜/榴/爸/笆…）的
+/// 数字值，**仅用于闸门 A 分支的数字流解码**，不改 `is_strong` 成员、不参与计分。
 #[derive(Clone, Debug, Default)]
 pub struct SuppSet {
     /// 补充强字集合。
     pub chars: HashSet<char>,
+    /// 补充强字中的数字同音字 → 数字值（st 固定 1）。
+    pub digits: HashMap<char, u8>,
 }
 
 impl SuppSet {
-    /// 从 TSV 解析：`字<TAB>强度`。跳过空白行与 `#` 注释行；强度列当前不参与判定。
+    /// 从 TSV 解析：`字<TAB>强度[<TAB>数字]`。第三列缺省或 `-` 表示无数字值。
+    /// 跳过空白行与 `#` 注释行；强度列当前不参与判定。
     pub fn parse_tsv(s: &str) -> Result<Self> {
         let mut chars = HashSet::new();
+        let mut digits = HashMap::new();
         for (lineno, line) in s.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
             let parts: Vec<&str> = line.split('\t').collect();
-            if parts.len() != 2 {
+            if parts.len() != 2 && parts.len() != 3 {
                 return Err(Error::Asset(format!(
-                    "supp.tsv:{}: expected 2 tab-separated fields, got {}",
+                    "supp.tsv:{}: expected 2 or 3 tab-separated fields, got {}",
                     lineno + 1,
                     parts.len()
                 )));
@@ -62,8 +69,21 @@ impl SuppSet {
                 Error::Asset(format!("supp.tsv:{}: empty char field", lineno + 1))
             })?;
             chars.insert(ch);
+            if let Some(&d) = parts.get(2) {
+                let d = d.trim();
+                if d != "-" && !d.is_empty() {
+                    let v: u8 = d.parse().map_err(|_| {
+                        Error::Asset(format!(
+                            "supp.tsv:{}: invalid digit value '{}'",
+                            lineno + 1,
+                            d
+                        ))
+                    })?;
+                    digits.insert(ch, v);
+                }
+            }
         }
-        Ok(Self { chars })
+        Ok(Self { chars, digits })
     }
 }
 

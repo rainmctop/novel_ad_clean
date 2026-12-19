@@ -100,9 +100,17 @@ const LINE_EXEMPT_THANKS: &[&str] = &[
     "大触",
 ];
 
-/// 检查行级豁免。
+/// 检查行级豁免（**仅文本子串判定**，不含逐字扫描；逐字扫描见 [`run_gate1`]）。
 #[doc(hidden)]
 pub fn check_line_exempt(text: &str, chars: &[Sch]) -> Option<&'static str> {
+    if let Some(r) = check_line_exempt_text(text) {
+        return Some(r);
+    }
+    check_pure_emoticon_line(chars)
+}
+
+/// 文本子串级行豁免（无逐字扫描）。
+fn check_line_exempt_text(text: &str) -> Option<&'static str> {
     for kw in LINE_EXEMPT_KEYWORDS {
         if contains_ascii_ci(text, kw) {
             return Some("图片/URL标签行");
@@ -125,10 +133,6 @@ pub fn check_line_exempt(text: &str, chars: &[Sch]) -> Option<&'static str> {
     // 横幅：月漪+群+号
     if text.contains("月漪") && text.contains('群') && text.contains('号') {
         return Some("整行横幅");
-    }
-    // 纯颜文字行：括号对内有 emoticon 字符且无 CJK 同音字
-    if let Some(reason) = check_pure_emoticon_line(chars) {
-        return Some(reason);
     }
     None
 }

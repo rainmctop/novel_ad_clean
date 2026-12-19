@@ -4,6 +4,7 @@
 //! dry-run）属 P5，本阶段仅提供 `scan` 的批处理输出。
 
 use std::fmt::Write as _;
+use std::io::{BufWriter, Write as IoWrite};
 use std::process::ExitCode;
 
 use wm_core::arbiter::gate1::ProtectReason;
@@ -139,9 +140,6 @@ fn run_scan(
     let cfg = Config::default();
     let corpus =
         Corpus::prepare(&bytes, &assets, &cfg).map_err(|e| format!("语料预处理失败：{e}"))?;
-    let t_prepare = t0.elapsed();
-    let mut t_score = std::time::Duration::ZERO;
-    let mut t_rec = std::time::Duration::ZERO;
 
     let mut engine = ScoreEngine::default();
     if let Some(t) = threshold {
@@ -174,6 +172,11 @@ fn run_scan(
     let mut recs: Vec<LineRec> = Vec::new();
     let mut suspect_line_nos: Vec<u32> = Vec::new();
 
+    // stdout 统一走 `BufWriter`：逐行 `println!` 会每条做一次 write 系统调用，
+    // 长书（数千行）下 I/O 开销可达全管线 30%+。缓冲后一次落盘，输出内容不变。
+    let stdout = std::io::stdout();
+    let mut wout = BufWriter::new(stdout.lock());
+
     let total_chars = shadow.chars.len();
     for l in 0..total_lines {
         let s = lines.starts[l] as usize;
@@ -201,19 +204,9 @@ fn run_scan(
             byte_base: lines.byte_starts[l],
             sig: lines.sigs[l],
         };
-        let out = {
-            let _t = std::time::Instant::now();
-            let o = engine.score_line(&ctx);
-            t_score += _t.elapsed();
-            o
-        };
+        let out = engine.score_line(&ctx);
 
-        let rec = {
-            let _t = std::time::Instant::now();
-            let r = build_rec(l as u32, &out, chars);
-            t_rec += _t.elapsed();
-            r
-        };
+        let rec = build_rec(l as u32, &out, chars);
         if rec.suspect {
             summary.suspect_lines += 1;
             suspect_line_nos.push(l as u32);
@@ -238,18 +231,12 @@ fn run_scan(
             || !rec.final_spans.is_empty()
             || !rec.protected.is_empty()
         {
-            print_line(&rec);
+            print_line(&mut wout, &rec);
         }
         recs.push(rec);
     }
 
     let elapsed = t0.elapsed();
-    eprintln!(
-        "[TIMING] prepare(ms)={:.3} score(ms)={:.3} rec(ms)={:.3}",
-        t_prepare.as_secs_f64() * 1000.0,
-        t_score.as_secs_f64() * 1000.0,
-        t_rec.as_secs_f64() * 1000.0
-    );
     let ns_per_char = if total_cp > 0 {
         elapsed.as_nanos() as f64 / total_cp as f64
     } else {
@@ -257,39 +244,41 @@ fn run_scan(
     };
 
     // 汇总
-    println!("\n==== 汇总 ====");
-    println!("输入文件        : {book}");
-    println!("编码            : {:?}", corpus.encoding);
-    println!("总行数          : {}", summary.total_lines);
-    println!("总码点数        : {}", shadow.chars.len());
-    println!("隐形清除        : {}", corpus.invisible_removed);
-    println!("嫌疑行数        : {}", summary.suspect_lines);
-    println!("raw_candidates  : {}", summary.raw_candidate_count);
-    println!("候选数(复核前)  : {}", summary.candidate_count);
-    println!("final_spans     : {}", summary.final_span_count);
-    println!("Tier::C 数      : {}", summary.tier_c_count);
-    println!("Protected 数    : {}", summary.protected_count);
-    println!("rejects         : {}", summary.reject_count);
+    let _ = writeln!(wout, "\n==== 汇总 ====");
+    let _ = writeln!(wout, "输入文件        : {book}");
+    let _ = writeln!(wout, "编码            : {:?}", corpus.encoding);
+    let _ = writeln!(wout, "总行数          : {}", summary.total_lines);
+    let _ = writeln!(wout, "总码点数        : {}", shadow.chars.len());
+    let _ = writeln!(wout, "隐形清除        : {}", corpus.invisible_removed);
+    let _ = writeln!(wout, "嫌疑行数        : {}", summary.suspect_lines);
+    let _ = writeln!(wout, "raw_candidates  : {}", summary.raw_candidate_count);
+    let _ = writeln!(wout, "候选数(复核前)  : {}", summary.candidate_count);
+    let _ = writeln!(wout, "final_spans     : {}", summary.final_span_count);
+    let _ = writeln!(wout, "Tier::C 数      : {}", summary.tier_c_count);
+    let _ = writeln!(wout, "Protected 数    : {}", summary.protected_count);
+    let _ = writeln!(wout, "rejects         : {}", summary.reject_count);
     let mut g1 = summary.gate1_counts.clone();
     g1.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    println!("Gate1 命中分布  :");
+    let _ = writeln!(wout, "Gate1 命中分布  :");
     for (k, v) in &g1 {
-        println!("    {k:<20} {v}");
+        let _ = writeln!(wout, "    {k:<20} {v}");
     }
-    println!("耗时            : {:.3} ms", elapsed.as_secs_f64() * 1000.0);
-    println!("ns / char       : {ns_per_char:.2}");
+    let _ = writeln!(wout, "耗时            : {:.3} ms", elapsed.as_secs_f64() * 1000.0);
+    let _ = writeln!(wout, "ns / char       : {ns_per_char:.2}");
 
     if want_profile {
         let density = summary.suspect_lines as f64 / summary.total_lines.max(1) as f64;
         let (mode_diff, mode_ratio) = period_mode(&suspect_line_nos);
-        println!("\n==== 画像草稿 ====");
-        println!("注入密度(嫌疑行/总行) : {density:.4}");
-        println!("行号差分众数          : {mode_diff} (占比 {mode_ratio:.4})");
-        println!(
+        let _ = writeln!(wout, "\n==== 画像草稿 ====");
+        let _ = writeln!(wout, "注入密度(嫌疑行/总行) : {density:.4}");
+        let _ = writeln!(wout, "行号差分众数          : {mode_diff} (占比 {mode_ratio:.4})");
+        let _ = writeln!(
+            wout,
             "ASCII 浓度            : {:.4}",
             ascii_cnt as f64 / total_cp as f64
         );
-        println!(
+        let _ = writeln!(
+            wout,
             "颜文字浓度            : {:.4}",
             emoticon_cnt as f64 / total_cp as f64
         );
@@ -298,8 +287,9 @@ fn run_scan(
     if let Some(path) = json_path {
         let json = to_json(book, &summary, &recs, ns_per_char);
         std::fs::write(path, json).map_err(|e| format!("写入 `{path}` 失败：{e}"))?;
-        println!("\nJSON 已写入：{path}");
+        let _ = writeln!(wout, "\nJSON 已写入：{path}");
     }
+    let _ = wout.flush();
 
     Ok(())
 }
@@ -362,7 +352,7 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
 }
 
 /// 打印单行信号。
-fn print_line(rec: &LineRec) {
+fn print_line<W: IoWrite>(w: &mut W, rec: &LineRec) {
     let fmt = |v: &[(u32, u32, String)]| -> String {
         if v.is_empty() {
             "-".into()
@@ -373,7 +363,8 @@ fn print_line(rec: &LineRec) {
                 .join(" ")
         }
     };
-    println!(
+    let _ = writeln!(
+        w,
         "L{:<6} score={:>6.2} suspect={} raw={} cand={} final={} protected={}",
         rec.no,
         rec.score,

@@ -224,13 +224,10 @@ const ROMAN_VALUES: &[(&str, u8)] = &[
     ("i", 1),
 ];
 
-/// 词边界（照抄 families `boundary_ok` 语义）。
+/// rn 类字母（照抄 ad_scan `_NO_RN_CLS = a-zA-HJ-UWYZ`，排除 `I`/`V`）。
 #[inline]
-fn boundary_ok(chars: &[Sch], s: usize, e: usize) -> bool {
-    let rn = |c: char| c.is_ascii_alphabetic() && !matches!(c.to_ascii_uppercase(), 'I' | 'V');
-    let before = s == 0 || !rn(chars[s - 1].orig);
-    let after = e >= chars.len() || !rn(chars[e].orig);
-    before && after
+fn is_rn_cls(c: char) -> bool {
+    c.is_ascii_alphabetic() && !matches!(c.to_ascii_uppercase(), 'I' | 'V')
 }
 
 #[inline]
@@ -278,42 +275,77 @@ pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
             i += 1;
             continue;
         }
-        // 3. ASCII 字母：拼音 / 罗马 token。
+        // 3. ASCII 字母：把**极大字母串**整体贪心分解为拼音 / 罗马 token。
+        //
+        // 逐字单 token 匹配会因词内相邻而互相否决（如 `IXsan` 的 `IX` 右邻 `s`
+        // 属 rn 类 → 双方都被 `boundary_ok` 丢弃），导致整段数字流缺位。改为
+        // 先取极大字母串，再要求**完全消费**（贪心最长匹配），左边界不得紧邻 rn
+        // 类字母（防 `mixed` 词内误切）。`sin` 这类无法完全分解的串整体放弃，
+        // 比逐字更安全。
         if c.is_ascii_alphabetic() {
-            let mut matched = false;
-            for &(py, val) in PY_VALUES {
-                if let Some(end) = match_lit(chars, i, py) {
-                    if boundary_ok(chars, i, end) && end <= e {
-                        sig.digit_len += 1;
-                        sig.exotic += 1; // 拼音字形
-                        if let Some(v) = val {
-                            dig.push((b'0' + v) as char);
+            let mut re = i;
+            while re < e && chars[re].orig.is_ascii_alphabetic() {
+                re += 1;
+            }
+            let left_ok = i == 0 || !is_rn_cls(chars[i - 1].orig);
+            if left_ok {
+                let mut k = i;
+                let mut ok = true;
+                let mut local = String::new();
+                let mut cnt = 0u32;
+                let mut ex = 0u32;
+                while k < re {
+                    let mut best: Option<(usize, Option<u8>)> = None;
+                    for &(py, val) in PY_VALUES {
+                        if let Some(end) = match_lit(chars, k, py) {
+                            if end <= re {
+                                let blen = end - k;
+                                let better = match best {
+                                    None => true,
+                                    Some((b, _)) => blen > b,
+                                };
+                                if better {
+                                    best = Some((blen, val));
+                                }
+                            }
                         }
-                        i = end;
-                        matched = true;
-                        break;
+                    }
+                    for &(rc, val) in ROMAN_VALUES {
+                        if let Some(end) = match_lit(chars, k, rc) {
+                            if end <= re {
+                                let blen = end - k;
+                                let better = match best {
+                                    None => true,
+                                    Some((b, _)) => blen > b,
+                                };
+                                if better {
+                                    best = Some((blen, Some(val)));
+                                }
+                            }
+                        }
+                    }
+                    match best {
+                        Some((blen, val)) => {
+                            cnt += 1;
+                            ex += 1;
+                            if let Some(v) = val {
+                                local.push((b'0' + (v % 10)) as char);
+                            }
+                            k += blen;
+                        }
+                        None => {
+                            ok = false;
+                            break;
+                        }
                     }
                 }
-            }
-            if matched {
-                continue;
-            }
-            for &(rc, val) in ROMAN_VALUES {
-                if let Some(end) = match_lit(chars, i, rc) {
-                    if boundary_ok(chars, i, end) && end <= e {
-                        sig.digit_len += 1;
-                        sig.exotic += 1; // 罗马字形
-                        dig.push((b'0' + (val % 10)) as char);
-                        i = end;
-                        matched = true;
-                        break;
-                    }
+                if ok {
+                    sig.digit_len += cnt;
+                    sig.exotic += ex;
+                    dig.push_str(&local);
                 }
             }
-            if matched {
-                continue;
-            }
-            i += 1;
+            i = re;
             continue;
         }
         // 4. 非 ASCII 外文字母 / 编码符号。
@@ -458,51 +490,6 @@ mod tests {
         assert_eq!(sig.exotic, 2, "exotic={}", sig.exotic);
         assert_eq!(sig.cjk_homo, 4);
         assert_eq!(t, Tier::B);
-    }
-
-    #[test]
-    #[ignore = "临时诊断"]
-    fn tmp_gate_line549() {
-        let cases: &[(&str, usize, usize)] = &[
-            ("芭删O氿令qi蹴午罢", 0, 10),
-            ("依陵异气似(五)(九)司咎吧", 0, 14),
-            ("灵壹淋一企似午疚斯韭八一", 0, 12),
-            ("熘淋二弍彡⒋拔拔④", 0, 9),
-            ("七)弍珊另是九鳍厁丝灵", 0, 11),
-            ("妻貳氵邻师玖起三(四", 0, 10),
-            ("气弍叁@另事疚鳍彡咝裠", 0, 11),
-            ("二磷爸焐磷IXsan柳揪", 0, 12),
-            (" 宭流巴蹴物(八)⊙斯磷呜 ", 0, 13),
-            ("企迩三林俬玖奇厁肆", 0, 10),
-        ];
-        for &(text, s, e) in cases {
-            let chars = build(text);
-            let e = e.min(chars.len());
-            let mask = vec![false; chars.len()];
-            let regions: Vec<(usize, usize)> = Vec::new();
-            let (kept, rej) = review_spans(&chars, &[(s, e)], &mask, &regions, 64);
-            println!("=== {text:?} span=[{s}..{e}) kept={} rej={}", kept.len(), rej.len());
-            for r in &kept {
-                let sig = analyze_span(&chars, r.ns, r.ne);
-                let (t, _) = gate(&chars, r.ns, r.ne, &empty_wl());
-                println!(
-                    "   kept=[{}..{}] digit_len={} exotic={} cjk_homo={} brand={} digits={:?} tier={:?}",
-                    r.ns, r.ne, sig.digit_len, sig.exotic, sig.cjk_homo, sig.brand, sig.digits, t
-                );
-            }
-            if !kept.is_empty() {
-                let r = kept[0];
-                for i in r.ns..r.ne {
-                    let sch = &chars[i];
-                    println!(
-                        "     {i} {:?} digit={:?} cls={:?}",
-                        sch.orig,
-                        sch.digit(),
-                        sch.cls
-                    );
-                }
-            }
-        }
     }
 
     #[test]

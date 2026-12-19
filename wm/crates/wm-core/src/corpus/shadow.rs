@@ -44,6 +44,11 @@ impl Class {
     pub const ROMAN: Class = Class(1 << 14);
     /// 拼音（jiu/liu…，需词边界）。
     pub const PINYIN: Class = Class(1 << 15);
+    /// 正则族锚点（品牌/灵梦/群聊/首发的左·右字集与 Site 首字的并集）。
+    ///
+    /// **仅供 `score` 引擎的族扫描剪枝**（行内无此锚点且无 ASCII 时，8 族扫描不可能命中）。
+    /// 不参与任何「强字符/截断/计分」语义。
+    pub const FAM_ANCHOR: Class = Class(1 << 16);
 
     #[inline]
     pub const fn bits(self) -> u32 {

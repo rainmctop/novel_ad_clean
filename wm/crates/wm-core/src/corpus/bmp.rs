@@ -204,6 +204,14 @@ impl BmpTables {
             // ---- 补充强字（S2：只打 SUPP 标志；仅进 is_strong，不参与计分权重）----
             if supp_set.chars.contains(&c) {
                 cls |= Class::SUPP;
+                // 数字同音补充字：仅补数字值供闸门 A 分支解码，不改计分。
+                if packed == DIGIT_NONE {
+                    if let Some(&v) = supp_set.digits.get(&c) {
+                        if v <= 15 {
+                            packed = pack_digit(v, 1);
+                        }
+                    }
+                }
             }
 
             // ---- 编码数字兜底（`NUM_RANGES` 内未列入 `DIGIT_HOMO` 的数字形，如 `⒐`）----

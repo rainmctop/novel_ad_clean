@@ -211,6 +211,35 @@ fn diag_phase_breakdown() {
         let t0 = Instant::now();
         let corpus = Corpus::prepare(&bytes, &assets, &cfg).expect("prepare");
         let t_prep = t0.elapsed();
+        // 诊断对照：直接跑 score_line（与 bench_real_books 同口径）
+        let eng = ScoreEngine {
+            whitelist: assets.whitelist.entries.clone(),
+            ..Default::default()
+        };
+        let t_sl = Instant::now();
+        for l in 0..corpus.lines.len() {
+            let s = corpus.lines.starts[l] as usize;
+            let mut e = corpus.lines.starts[l + 1] as usize;
+            if e > s && corpus.shadow.chars[e - 1].orig == '\n' {
+                e -= 1;
+            }
+            let chs = &corpus.shadow.chars[s..e];
+            let bs = corpus.lines.byte_starts[l] as usize;
+            let be = if e < corpus.shadow.chars.len() {
+                corpus.shadow.chars[e].byte as usize
+            } else {
+                corpus.text.len()
+            };
+            let ctx = LineCtx {
+                no: l as u32,
+                text: &corpus.text[bs..be],
+                chars: chs,
+                byte_base: corpus.lines.byte_starts[l],
+                sig: corpus.lines.sigs[l],
+            };
+            std::hint::black_box(eng.score_line(&ctx));
+        }
+        let t_scoreline = t_sl.elapsed();
         // gate, fam, mask, contrib, cand, filt(候选保护), review, gate2(加固闸门)
         let mut ts = [Duration::ZERO; 8];
         let nl = corpus.lines.len();
@@ -305,8 +334,9 @@ fn diag_phase_breakdown() {
         }
         std::hint::black_box(ts);
         println!(
-            "{path:<40} prep={:>6.1} gate={:>6.1} fam={:>6.1} mask={:>6.1} contrib={:>6.1} cand={:>6.1} filt={:>6.1} rev={:>6.1} gateB={:>6.1} ms | sum={:>6.1}",
+            "{path:<40} prep={:>6.1} scoreline={:>7.1} gate={:>6.1} fam={:>6.1} mask={:>6.1} contrib={:>6.1} cand={:>6.1} filt={:>6.1} rev={:>6.1} gateB={:>6.1} ms | sum={:>6.1}",
             t_prep.as_secs_f64() * 1000.0,
+            t_scoreline.as_secs_f64() * 1000.0,
             ts[0].as_secs_f64() * 1000.0,
             ts[1].as_secs_f64() * 1000.0,
             ts[2].as_secs_f64() * 1000.0,
