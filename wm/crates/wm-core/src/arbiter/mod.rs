@@ -4,6 +4,7 @@
 //! 冲突裁决优先级：D3>D5、D4>D5、D1>D5、D6>D3。
 
 pub mod dims;
+pub mod gate1;
 
 use crate::engine::{Evidence, LineCtx};
 use crate::profile::Profile;

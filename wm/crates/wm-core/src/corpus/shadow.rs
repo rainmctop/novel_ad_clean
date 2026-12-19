@@ -3,7 +3,7 @@
 //! 构建铁律：**不删除任何字符**。零宽/隐形字符仅打 [`Class::INVISIBLE`] 标志，
 //! 删除留给后续区间收集；`Sch.byte` 是**原文字节偏移**（增补平面必须正确）。
 
-use crate::corpus::bmp::BmpTables;
+use crate::corpus::bmp::{sys_of, BmpTables, DIGIT_NONE};
 use crate::corpus::line::LineIndex;
 
 /// `Class` 位标志。以 `u32` 位域实现（核心零依赖，不引入 bitflags）。
@@ -124,18 +124,46 @@ pub struct Dig {
 }
 
 /// 影子字符：原文一个码点对应一项。
+///
+/// 紧凑布局（16B）：`folded`/`digit` 存编码字节，访问器按需解包，**热路径无哈希**。
 #[derive(Clone, Copy, Debug)]
 pub struct Sch {
     /// 原字符。
     pub orig: char,
-    /// 折叠后字符（同形归一）。
-    pub folded: char,
     /// 原文字节偏移。
     pub byte: u32,
     /// 位标志分类。
     pub cls: Class,
-    /// 数字值（若为数字系统字符）。
-    pub digit: Option<Dig>,
+    /// 折叠编码：`0` = 恒等；`1..=26` = `b'a' + (v-1)`。
+    pub folded: u8,
+    /// 数字打包 `(st<<4)|v`；[`DIGIT_NONE`] 表示非数字。
+    pub digit: u8,
+}
+
+impl Sch {
+    /// 折叠后字符（同形归一）；恒等时返回 `orig`。
+    #[inline(always)]
+    pub const fn folded_char(&self) -> char {
+        if self.folded == 0 {
+            self.orig
+        } else {
+            (b'a' + (self.folded - 1)) as char
+        }
+    }
+
+    /// 数字值（若为数字系统字符）。`Sys` 由 `cls` 标志位推导。
+    #[inline(always)]
+    pub fn digit(&self) -> Option<Dig> {
+        if self.digit == DIGIT_NONE {
+            None
+        } else {
+            Some(Dig {
+                v: self.digit & 0x0F,
+                sys: sys_of(self.cls),
+                st: self.digit >> 4,
+            })
+        }
+    }
 }
 
 /// 全书影子串 + 行索引（单遍构建：脚步子串与行签名同步产出）。
@@ -149,14 +177,15 @@ pub struct Shadow {
 impl Shadow {
     /// 构建影子串（**全书仅一次**）。截断字已随 `tables` 构建入表，无需单独传入。
     pub fn build(text: &str, tables: &BmpTables) -> Self {
+        // 精确容量：避免增长重分配（`chars().count()` 为一次廉价单遍）。
         let mut chars: Vec<Sch> = Vec::with_capacity(text.chars().count());
         for (byte, ch) in text.char_indices() {
             chars.push(Sch {
                 orig: ch,
-                folded: tables.fold(ch),
                 byte: byte as u32,
                 cls: tables.cls(ch),
-                digit: tables.digit(ch),
+                folded: tables.fold_u8(ch),
+                digit: tables.digit_u8(ch),
             });
         }
         let lines = LineIndex::from_chars(text, &chars);

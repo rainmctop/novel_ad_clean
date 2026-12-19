@@ -18,9 +18,11 @@ use crate::corpus::shadow::{Class, Dig, Sys};
 use crate::error::{Error, Result};
 
 /// 数字编码占位：非数字。
-const DIGIT_NONE: u8 = 0xFF;
+pub(crate) const DIGIT_NONE: u8 = 0xFF;
 /// 调色板上限。
 const PALETTE_MAX: usize = 256;
+/// 折叠占位：恒等（`folded == orig`）。
+const FOLD_NONE: u8 = 0;
 
 /// 打包 `(强度, 值)`：低 4 位值(0–15)，高 4 位强度(0–3)。
 #[inline]
@@ -51,8 +53,8 @@ pub struct BmpTables {
     palette: Vec<Class>,
     /// 打包数字 `(st<<4)|v`；`0xFF` = 非数字。
     digit: Box<[u8; 65536]>,
-    /// 折叠目标；`'\0'` = 恒等（即 `folded == orig`）。
-    fold: Box<[char; 65536]>,
+    /// 折叠映射：`0` = 恒等；`1..=26` = 折叠为 `b'a' + (v-1)`（BMP 热路径，64KB）。
+    fold_map: Box<[u8; 65536]>,
     /// 增补平面（> U+FFFF）兜底。
     supp: HashMap<char, SuppEntry>,
 }
@@ -117,7 +119,7 @@ impl BmpTables {
 
         let mut class_idx: Box<[u8; 65536]> = Box::new([0u8; 65536]);
         let mut digit: Box<[u8; 65536]> = Box::new([DIGIT_NONE; 65536]);
-        let mut fold_arr: Box<[char; 65536]> = Box::new(['\0'; 65536]);
+        let mut fold_map: Box<[u8; 65536]> = Box::new([FOLD_NONE; 65536]);
         let mut palette: Vec<Class> = vec![Class::NONE];
         let mut pal_index: HashMap<u32, u8> = HashMap::new();
         pal_index.insert(Class::NONE.0, 0);
@@ -133,7 +135,7 @@ impl BmpTables {
             // ---- 基础标志：ASCII / 分隔 / 隐形 / 硬标点 ----
             let mut cls = Class::NONE;
             let mut packed = DIGIT_NONE;
-            let mut folded = c;
+            let mut fold_u8 = FOLD_NONE;
 
             if cp < 0x80 {
                 cls |= Class::ASCII;
@@ -179,12 +181,14 @@ impl BmpTables {
                 cls |= Class::CUTOFF;
             }
 
-            // ---- 折叠（异形字母）----
+            // ---- 折叠（异形字母）：仅 BMP a..z 目标进表 ----
             if let Some(&t) = fold.map.get(&c) {
-                folded = t;
                 cls |= Class::EXOTIC;
+                if t.is_ascii_lowercase() {
+                    fold_u8 = 1 + (t as u8 - b'a');
+                }
             }
-            fold_arr[cp as usize] = if folded == c { '\0' } else { folded };
+            fold_map[cp as usize] = fold_u8;
 
             // ---- 颜文字 / 品牌锚点 ----
             if emoticon.contains(&c) {
@@ -245,7 +249,7 @@ impl BmpTables {
             class_idx,
             palette,
             digit,
-            fold: fold_arr,
+            fold_map,
             supp,
         })
     }
@@ -265,36 +269,54 @@ impl BmpTables {
     /// 取字符数字值。BMP 走打包数组，增补平面走 `supp`。
     #[inline(always)]
     pub fn digit(&self, c: char) -> Option<Dig> {
+        let b = self.digit_u8(c);
+        if b == DIGIT_NONE {
+            return None;
+        }
+        let (v, st) = unpack_digit(b);
+        Some(Dig {
+            v,
+            sys: sys_of(self.cls(c)),
+            st,
+        })
+    }
+
+    /// 取字符数字**打包字节** `(st<<4)|v`；[`DIGIT_NONE`] = 非数字。热路径用（避免构造 `Dig`）。
+    #[inline(always)]
+    pub fn digit_u8(&self, c: char) -> u8 {
         let cp = c as u32;
         if cp <= 0xFFFF {
-            let b = self.digit[cp as usize];
-            if b == DIGIT_NONE {
-                return None;
-            }
-            let (v, st) = unpack_digit(b);
-            Some(Dig {
-                v,
-                sys: sys_of(self.cls(c)),
-                st,
-            })
+            self.digit[cp as usize]
         } else {
-            self.supp.get(&c).and_then(|e| e.digit)
+            self.supp
+                .get(&c)
+                .and_then(|e| e.digit)
+                .map_or(DIGIT_NONE, |d| pack_digit(d.v, d.st))
+        }
+    }
+
+    /// 取折叠**编码** `0` = 恒等；`1..=26` = `b'a' + (v-1)`。热路径用。
+    #[inline(always)]
+    pub fn fold_u8(&self, c: char) -> u8 {
+        let cp = c as u32;
+        if cp <= 0xFFFF {
+            self.fold_map[cp as usize]
+        } else {
+            match self.supp.get(&c) {
+                Some(e) if e.fold.is_ascii_lowercase() => 1 + (e.fold as u8 - b'a'),
+                _ => FOLD_NONE,
+            }
         }
     }
 
     /// 取折叠字符（同形归一）。无映射时返回自身。
     #[inline(always)]
     pub fn fold(&self, c: char) -> char {
-        let cp = c as u32;
-        if cp <= 0xFFFF {
-            let f = self.fold[cp as usize];
-            if f == '\0' {
-                c
-            } else {
-                f
-            }
+        let v = self.fold_u8(c);
+        if v == FOLD_NONE {
+            c
         } else {
-            self.supp.get(&c).map_or(c, |e| e.fold)
+            (b'a' + (v - 1)) as char
         }
     }
 
@@ -306,7 +328,7 @@ impl BmpTables {
 
 /// 由 `Class` 标志位推导数字系统。
 #[inline]
-fn sys_of(cls: Class) -> Sys {
+pub(crate) fn sys_of(cls: Class) -> Sys {
     if cls.contains(Class::ROMAN) {
         Sys::Roman
     } else if cls.contains(Class::HAN_STD) {
@@ -413,7 +435,7 @@ mod tests {
         assert_eq!(a.palette, b.palette);
         assert_eq!(a.class_idx.as_ref(), b.class_idx.as_ref());
         assert_eq!(a.digit.as_ref(), b.digit.as_ref());
-        assert_eq!(a.fold.as_ref(), b.fold.as_ref());
+        assert_eq!(a.fold_map.as_ref(), b.fold_map.as_ref());
     }
 
     #[test]
