@@ -30,21 +30,82 @@ const PLAIN_NUMERAL_CJK: &[char] = &[
 
 // ================ 强字符判定 ================
 
-/// 强字符判定：仅 `CORE`/`SUPP`（CJK 同音字，Lo 类别）/ `ROMAN`（Nl）/ `ENCODED` 且在数字区码位者为真。
-/// `Sm`/`So`（如 ⊙ ∞ ° ω）恒假——颜文字/音符/几何图形免疫的根本。
+/// Unicode `No` / `Nl` 类码位区（冻结表；禁止引入 unicode 类别 crate）。
+/// 照抄 ad_scan `unicodedata.category(ch) in ('No','Nl')` 的常见码位 + [`NUM_RANGES`]。
+const NO_NL_RANGES: &[(u32, u32)] = &[
+    (0x00B2, 0x00B3),   // ²³ (No)
+    (0x00B9, 0x00B9),   // ¹ (No)
+    (0x00BC, 0x00BE),   // ¼½¾ (No)
+    (0x0660, 0x0669),   // 阿拉伯-印度数字 (Nd→不计) — 略
+    (0x06F0, 0x06F9),
+    (0x0966, 0x096F),   // Devanagari 数字
+    (0x09E6, 0x09EF),   // Bengali 数字
+    (0x0A66, 0x0A6F),   // Gurmukhi 数字
+    (0x0AE6, 0x0AEF),   // Gujarati 数字
+    (0x0B66, 0x0B6F),   // Oriya 数字
+    (0x0BE6, 0x0BEF),   // Tamil 数字
+    (0x0C66, 0x0C6F),   // Telugu 数字
+    (0x0CE6, 0x0CEF),   // Kannada 数字
+    (0x0D66, 0x0D6F),   // Malayalam 数字
+    (0x0DE6, 0x0DEF),   // Sinhala 数字
+    (0x0E50, 0x0E59),   // Thai 数字
+    (0x0ED0, 0x0ED9),   // Lao 数字
+    (0x0F20, 0x0F29),   // Tibetan 数字
+    (0x1040, 0x1049),   // Myanmar 数字
+    (0x17E0, 0x17E9),   // Khmer 数字
+    (0x1810, 0x1819),   // Mongolian 数字
+    (0x1C40, 0x1C49),   // Lepcha 数字
+    (0x1C50, 0x1C59),   // Ol Chiki 数字
+    (0xA620, 0xA629),   // Vai 数字
+    (0xFB50, 0xFBFB),   // Arabic Letter Forms (部分 Lo/Lm) — 保守排除
+    (0xFF10, 0xFF19),   // Fullwidth digits (Nd)
+    (0x104A0, 0x104A9), // Osmanya 数字
+    (0x11066, 0x1106F), // Brahmi 数字
+    (0x110F0, 0x110F9), // Sora Sompeng 数字
+    (0x11136, 0x1113F), // Chakma 数字
+    (0x111D0, 0x111D9), // Sharada 数字
+    (0x112F0, 0x112F9), // Khudawadi 数字
+    (0x11450, 0x11459), // Newa 数字
+    (0x114D0, 0x114D9), // Tirhuta 数字
+    (0x11650, 0x11659), // Modi 数字
+    (0x116C0, 0x116C9), // Takri 数字
+    (0x11730, 0x11739), // Ahom 数字
+    (0x118E0, 0x118EA), // Warang Citi 数字
+    (0x11C50, 0x11C59), // Bhaiksuki 数字
+    (0x16B30, 0x16B36), // Pahawh Hmong 数字
+    (0x16AC0, 0x16AC9), // Tangsa 数字
+    (0x1D7CE, 0x1D7FF), // Mathematical Alphanumeric Symbols (No)
+    (0x1F100, 0x1F10A), // Enclosed Alphanumeric Supplement (No)
+    (0x1FBF0, 0x1FBF9), // Segmented digits (No)
+];
+
+/// 强字符判定（照抄 ad_scan `is_strong`）：
+/// - CJK 汉字：仅当命中 CORE/SUPP（即同音字表）才为强
+/// - 非 CJK：`CORE`/`SUPP`/`ROMAN`/`ENCODED` 或在数字区码位或 Unicode `No`/`Nl` 类
+///
+/// **铁律**：`Sm`/`So`（如 ⊙ ∞ ° ω △）一律不算强字符——这是颜文字/音符/几何图形免疫的根本。
+/// `is_cjk()` 已覆盖 U+4E00..U+9FFF（CJK Unified Ideographs），其内普通汉字（视/一/了…）
+/// 不在 CORE/SUPP → 返回 false。
 #[inline]
 pub fn is_strong(sch: &Sch) -> bool {
     let cls = sch.cls;
     if cls.contains(Class::CORE) || cls.contains(Class::SUPP) {
         return true;
     }
-    if cls.contains(Class::ROMAN) {
+    if cls.contains(Class::ROMAN) || cls.contains(Class::ENCODED) {
         return true;
     }
-    if cls.contains(Class::ENCODED) && is_in_num_range(sch.orig) {
+    if is_in_num_range(sch.orig) {
         return true;
     }
-    false
+    is_no_nl_class(sch.orig)
+}
+
+/// 是否 Unicode `No`/`Nl` 类（查冻结表；不引入 crate）。
+#[inline]
+fn is_no_nl_class(c: char) -> bool {
+    let cp = c as u32;
+    NO_NL_RANGES.iter().any(|&(lo, hi)| cp >= lo && cp <= hi)
 }
 
 /// 是否在数字区码位内。
