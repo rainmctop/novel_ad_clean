@@ -38,7 +38,7 @@ impl Corpus {
         let invisible_removed = invisible::strip_invisible(&mut text, &cfg.corpus);
 
         // 3. BMP 分类/数字/折叠查表（启动一次）。
-        let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold)?;
+        let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp)?;
 
         // 4. 影子串 + 行索引（单遍构建）。关闭折叠时强制恒等。
         let mut shadow = Shadow::build(&text, &tables);
@@ -47,7 +47,7 @@ impl Corpus {
                 sch.folded = 0;
             }
         }
-        let lines = LineIndex::build(&text, &shadow);
+        let lines = LineIndex::from_chars(&text, &shadow.chars);
 
         Ok(Self {
             text,

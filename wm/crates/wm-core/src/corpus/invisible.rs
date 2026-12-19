@@ -49,7 +49,10 @@ pub fn strip_invisible(text: &mut String, cfg: &CorpusConfig) -> u64 {
         return 0;
     }
     // 单遍过滤：无隐形字符时不重建（零改写）。
-    if !text.chars().any(|c| in_ranges(c as u32, &cfg.zero_width_ranges)) {
+    if !text
+        .chars()
+        .any(|c| in_ranges(c as u32, &cfg.zero_width_ranges))
+    {
         return 0;
     }
     let mut out = String::with_capacity(text.len());
@@ -90,8 +93,10 @@ mod tests {
     #[test]
     fn strip_disabled() {
         let mut text = "中\u{200b}文".to_string();
-        let mut cfg = CorpusConfig::default();
-        cfg.strip_invisible = false;
+        let cfg = CorpusConfig {
+            strip_invisible: false,
+            ..Default::default()
+        };
         assert_eq!(strip_invisible(&mut text, &cfg), 0);
         assert_eq!(text, "中\u{200b}文");
     }

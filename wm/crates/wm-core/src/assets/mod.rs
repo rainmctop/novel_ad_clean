@@ -6,5 +6,5 @@ pub mod provider;
 pub use fingerprint::Fingerprint;
 pub use provider::{
     AssetProvider, Assets, CutoffSet, EmbeddedAssets, FileAssets, FoldTable, HomoTable,
-    PhraseTable, RemoteAssets, WhiteList,
+    PhraseTable, RemoteAssets, SuppSet, WhiteList,
 };

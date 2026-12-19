@@ -31,6 +31,42 @@ impl CutoffSet {
     }
 }
 
+/// 补充强字表：照抄 ad_scan `SUPPLEMENT_STR`。
+///
+/// 语义特殊（S2）：**只进 `is_strong`**（使候选枚举的边缘锚点/强字统计 `ws` 纳入），
+/// 但在 `char_contributions` 中**权重 0**（不加分），以免普通散文普涨越过怀疑阈值。
+#[derive(Clone, Debug, Default)]
+pub struct SuppSet {
+    /// 补充强字集合。
+    pub chars: HashSet<char>,
+}
+
+impl SuppSet {
+    /// 从 TSV 解析：`字<TAB>强度`。跳过空白行与 `#` 注释行；强度列当前不参与判定。
+    pub fn parse_tsv(s: &str) -> Result<Self> {
+        let mut chars = HashSet::new();
+        for (lineno, line) in s.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() != 2 {
+                return Err(Error::Asset(format!(
+                    "supp.tsv:{}: expected 2 tab-separated fields, got {}",
+                    lineno + 1,
+                    parts.len()
+                )));
+            }
+            let ch = parts[0].chars().next().ok_or_else(|| {
+                Error::Asset(format!("supp.tsv:{}: empty char field", lineno + 1))
+            })?;
+            chars.insert(ch);
+        }
+        Ok(Self { chars })
+    }
+}
+
 /// 词组表：P1..P4 分级，用于形态句法精确匹配与强边收束/扩展拦截。
 #[derive(Clone, Debug, Default)]
 pub struct PhraseTable {
@@ -128,6 +164,21 @@ pub struct WhiteList {
     pub entries: HashSet<String>,
 }
 
+impl WhiteList {
+    /// 从纯文本解析：整行即为一个条目，跳过空白行与 `#` 注释行。
+    pub fn parse_txt(s: &str) -> Self {
+        let mut entries = HashSet::new();
+        for line in s.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            entries.insert(line.to_string());
+        }
+        Self { entries }
+    }
+}
+
 /// 全部资产聚合。
 #[derive(Clone, Debug, Default)]
 pub struct Assets {
@@ -137,6 +188,7 @@ pub struct Assets {
     pub homo: HomoTable,
     pub fold: FoldTable,
     pub whitelist: WhiteList,
+    pub supp: SuppSet,
 }
 
 /// 资产提供者契约。

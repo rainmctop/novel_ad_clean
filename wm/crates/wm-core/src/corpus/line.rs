@@ -1,6 +1,6 @@
 //! 行索引与行签名：构建影子串时**同步累积**每行 `Class` 的 OR，R1 筛选退化为每行一次位与。
 
-use crate::corpus::shadow::{Class, Sch, Shadow};
+use crate::corpus::shadow::{Class, Sch};
 
 /// 行结构索引。
 pub struct LineIndex {
@@ -13,11 +13,6 @@ pub struct LineIndex {
 }
 
 impl LineIndex {
-    /// 由影子串重建（`Shadow::build` 内部走 [`LineIndex::from_chars`]，二者结果一致）。
-    pub fn build(text: &str, shadow: &Shadow) -> Self {
-        Self::from_chars(text, &shadow.chars)
-    }
-
     /// 由已构建的字符影子产出行索引/签名（单遍，行切分按 `\n`，保留 `\r` 归属）。
     pub(crate) fn from_chars(text: &str, chars: &[Sch]) -> Self {
         if chars.is_empty() {

@@ -11,8 +11,11 @@
 pub mod candidates;
 pub mod contrib;
 pub mod families;
+pub mod review;
 
 pub use contrib::is_strong;
+
+use std::collections::HashSet;
 
 use crate::arbiter::gate1::{self, ProtectHit, ProtectReason};
 use crate::assets::Assets;
@@ -20,10 +23,14 @@ use crate::config::ScoreConfig;
 use crate::corpus::shadow::{Class, Sch};
 use crate::engine::{CharContrib, Engine, EngineOut, LineCtx, RegexHit};
 use crate::profile::Profile;
-use crate::report::Span;
+use crate::report::{Span, Tier};
+use crate::trace::Reject;
 
 /// 嫌疑行默认阈值（`SUSPECT_THRESHOLD`）。
 pub const SUSPECT_THRESHOLD: f32 = 7.0;
+
+/// 被拒片段记录上限（`REJECTS_MAX`）。
+pub const REJECTS_MAX: usize = 64;
 
 /// 计分明细（对外 DTO）。
 #[derive(Clone, Debug, Default)]
@@ -45,10 +52,18 @@ pub struct ScoreOut {
     pub detail: ScoreDetail,
     /// 正则命中区间（码点）。
     pub regions: Vec<Span>,
-    /// 候选区间（码点，已过滤 Gate1 保护）。
+    /// 候选枚举全量（**仅诊断，不设门禁**）。
+    pub raw_candidates: Vec<Span>,
+    /// Gate1 候选保护后的幸存候选（复核前，兼容旧语义）。
     pub candidates: Vec<Span>,
+    /// 复核 + 加固闸门后的最终片段（**门禁指标**）。
+    pub final_spans: Vec<Span>,
+    /// 复核通过但加固闸门判 `Tier::C` 的片段数（**诊断**，不入 `final_spans`）。
+    pub tier_c_count: u32,
     /// Gate1 命中（行级/段级/颜文字/无同音字）。
     pub protected: Vec<ProtectHit>,
+    /// 复核否决记录（诊断）。
+    pub rejects: Vec<Reject>,
     /// 是否嫌疑行。
     pub suspect: bool,
 }
@@ -63,6 +78,8 @@ pub struct ScoreEngine {
     pub cfg: ScoreConfig,
     /// 是否启用空白族（`WHITESPACE_MATCH_ENABLE`，默认开）。
     pub enable_whitespace: bool,
+    /// 白名单群号（§2.3 A 分支）；默认空 → A 分支恒 false，只靠 B 分支。
+    pub whitelist: HashSet<String>,
 }
 
 impl Default for ScoreEngine {
@@ -72,6 +89,7 @@ impl Default for ScoreEngine {
             threshold: SUSPECT_THRESHOLD,
             cfg: ScoreConfig::default(),
             enable_whitespace: true,
+            whitelist: HashSet::new(),
         }
     }
 }
@@ -99,16 +117,14 @@ impl ScoreEngine {
             };
         }
 
-        // ---- 1. 正则族扫描 ----
-        let origs: Vec<char> = chars.iter().map(|s| s.orig).collect();
+        // ---- 1. 正则族扫描（直接吃 `&[Sch]`，原形）----
         let mut regex_hits: Vec<RegexHit> = Vec::new();
-        families::scan_all(&origs, self.enable_whitespace, &mut regex_hits);
+        families::scan_all(chars, false, self.enable_whitespace, &mut regex_hits);
 
         // ---- 1b. 骨架折叠单遍重扫（命中须覆盖至少一个被折叠位）----
-        let folded: Vec<char> = chars.iter().map(|s| s.folded_char()).collect();
-        if folded != origs {
+        if chars.iter().any(|s| s.folded != 0) {
             let mut skel: Vec<RegexHit> = Vec::new();
-            families::scan_all(&folded, self.enable_whitespace, &mut skel);
+            families::scan_all(chars, true, self.enable_whitespace, &mut skel);
             for mut h in skel {
                 let s = h.start as usize;
                 let e = (h.end as usize).min(n);
@@ -147,6 +163,10 @@ impl ScoreEngine {
 
         // ---- 5. 候选枚举 + Gate1 候选保护 ----
         let raw_cands = candidates::enumerate_candidates(chars, &regions, &region_mask, cfg);
+        let raw_candidate_spans: Vec<Span> = raw_cands
+            .iter()
+            .map(|&(s, e)| span_of(chars, s as usize, e as usize))
+            .collect();
         // 段级保护标记（(start, end, reason)），用于候选重叠判定。
         let span_marks: Vec<(u32, u32, ProtectReason)> = g1
             .protected
@@ -161,10 +181,19 @@ impl ScoreEngine {
                 continue;
             }
             // 候选与段级保护区间重叠 → 保护。
-            if let Some(&(_, _, reason)) = span_marks
-                .iter()
-                .find(|&&(s, e, _)| (cs as u32) < e && (ce as u32) > s)
-            {
+            //
+            // 例外（P2.5 修复 B）：`PureAscii` 命中仅表示「区间内嵌有一段纯 ASCII 串」，
+            // 而真实水印常把拼音/罗马嵌入 CJK 同音字流（如 `令斯IX祁san司` 的 `san`）。
+            // 若候选**自身**已有足量水印证据（CJK 同音字 ≥3 或品牌锚点），则不得被
+            // 内嵌的纯 ASCII 子串整体否决，应交最小复核 + 加固闸门裁决。
+            let homo = gate1::cjk_homophone_count(chars, cs, ce);
+            let has_brand = chars[cs..ce].iter().any(|s| s.cls.contains(Class::BRAND));
+            let veto = span_marks.iter().find(|&&(s, e, reason)| {
+                (cs as u32) < e
+                    && (ce as u32) > s
+                    && !(reason == ProtectReason::PureAscii && (homo >= 3 || has_brand))
+            });
+            if let Some(&(_, _, reason)) = veto {
                 protected.push(ProtectHit {
                     start: cs as u32,
                     end: ce as u32,
@@ -172,16 +201,40 @@ impl ScoreEngine {
                 });
                 continue;
             }
-            let has_brand = chars[cs..ce].iter().any(|s| s.cls.contains(Class::BRAND));
-            if let Some(reason) = gate1::check_candidate(chars, cs, ce, has_brand) {
+            cand_spans.push(span_of(chars, cs, ce));
+        }
+
+        // ---- 5b. 最小复核（P2.5）----
+        // 复核先行：收缩 + 强字/长度复核，丢弃垃圾候选（如单空格正则区），
+        // 避免其被误标为 Protected。
+        let survivor_pairs: Vec<(usize, usize)> = cand_spans
+            .iter()
+            .map(|s| (s.start as usize, s.end as usize))
+            .collect();
+        let (kept, rejects) =
+            review::review_spans(chars, &survivor_pairs, &region_mask, &regions, REJECTS_MAX);
+
+        // ---- 5c. 候选级保护 + 加固闸门（§2.3）----
+        let mut final_spans: Vec<Span> = Vec::with_capacity(kept.len());
+        let mut tier_c_count: u32 = 0;
+        for r in &kept {
+            let has_brand = chars[r.ns..r.ne]
+                .iter()
+                .any(|s| s.cls.contains(Class::BRAND));
+            if let Some(reason) = gate1::check_candidate(chars, r.ns, r.ne, has_brand) {
                 protected.push(ProtectHit {
-                    start: cs as u32,
-                    end: ce as u32,
+                    start: r.ns as u32,
+                    end: r.ne as u32,
                     reason,
                 });
+                continue;
+            }
+            let (tier, _sig) = review::gate(chars, r.ns, r.ne, &self.whitelist);
+            if tier == Tier::B {
+                final_spans.push(span_of(chars, r.ns, r.ne));
             } else {
-                let text: String = chars[cs..ce].iter().map(|s| s.orig).collect();
-                cand_spans.push(Span::new(cs as u32, ce as u32, text));
+                // 非 B（Tier::C）：降为人工队列，不计入 final_spans。
+                tier_c_count += 1;
             }
         }
 
@@ -203,13 +256,14 @@ impl ScoreEngine {
             },
             regions: regions
                 .into_iter()
-                .map(|(s, e)| {
-                    let text: String = chars[s..e].iter().map(|c| c.orig).collect();
-                    Span::new(s as u32, e as u32, text)
-                })
+                .map(|(s, e)| span_of(chars, s, e))
                 .collect(),
+            raw_candidates: raw_candidate_spans,
             candidates: cand_spans,
-            protected,
+            final_spans,
+            tier_c_count,
+            protected: merge_protected(protected),
+            rejects,
             suspect,
         }
     }
@@ -246,6 +300,59 @@ impl Engine for ScoreEngine {
 #[inline]
 pub fn is_strong_sch(sch: &Sch) -> bool {
     contrib::is_strong(sch)
+}
+
+/// 构造码点区间 `[s, e)` 的 [`Span`]（携带原文）。
+#[inline]
+fn span_of(chars: &[Sch], s: usize, e: usize) -> Span {
+    let text: String = chars[s..e].iter().map(|c| c.orig).collect();
+    Span::new(s as u32, e as u32, text)
+}
+
+/// Gate1 输出**极大区间**去重：同类（同 `reason`）重叠或相邻的保护区间合并为一条。
+///
+/// 滑窗逐位登记（尤其 `EmoticonMirror`）会产生大量重叠命中，此处收敛为极大区间。
+fn merge_protected(mut v: Vec<ProtectHit>) -> Vec<ProtectHit> {
+    // 先按 (reason, start, end) 排序：同 reason 相邻，便于单遍合并。
+    v.sort_by(|a, b| {
+        reason_rank(a.reason)
+            .cmp(&reason_rank(b.reason))
+            .then(a.start.cmp(&b.start))
+            .then(a.end.cmp(&b.end))
+    });
+    let mut out: Vec<ProtectHit> = Vec::with_capacity(v.len());
+    for h in v {
+        if let Some(last) = out.last_mut() {
+            // 同 reason（排序后必相邻）且重叠/相邻 → 合并。
+            if last.reason == h.reason && h.start <= last.end {
+                last.end = last.end.max(h.end);
+                continue;
+            }
+        }
+        out.push(h);
+    }
+    out
+}
+
+/// `ProtectReason` 稳定排序键。
+#[inline]
+fn reason_rank(r: ProtectReason) -> u8 {
+    match r {
+        ProtectReason::LineExempt => 0,
+        ProtectReason::VersionNumber => 1,
+        ProtectReason::Measurement => 2,
+        ProtectReason::DatePlaceholder => 3,
+        ProtectReason::ItemCount => 4,
+        ProtectReason::PureAscii => 5,
+        ProtectReason::MathFormula => 6,
+        ProtectReason::Japanese => 7,
+        ProtectReason::Honorific => 8,
+        ProtectReason::RomanLabel => 9,
+        ProtectReason::EmoticonParen => 10,
+        ProtectReason::EmoticonMirror => 11,
+        ProtectReason::EmoticonGrammar => 12,
+        ProtectReason::NoCjkHomophone => 13,
+    }
 }
 
 #[cfg(test)]

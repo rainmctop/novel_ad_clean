@@ -4,8 +4,6 @@
 //! Unicode 类别判定通过 BMP 冻结表（`Class` 标志位）+ `NUM_RANGES` 码区检查实现，
 //! 禁止引入 unicode 类别 crate。
 
-use std::collections::HashSet;
-
 use crate::config::ScoreConfig;
 use crate::corpus::shadow::{Class, Sch};
 use crate::engine::CharContrib;
@@ -23,20 +21,15 @@ const NUM_RANGES: &[(u32, u32)] = &[
     (0x1D400, 0x1D7FF), // Mathematical Alphanumeric Symbols
 ];
 
-/// CJK 数词中的普通数字（与 ad_scan `PLAIN_NUMERALS` 的 CJK 部分对齐）。
-const PLAIN_NUMERAL_CJK: &[char] = &[
-    '零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万', '俩', '两',
-];
-
 // ================ 强字符判定 ================
 
 /// Unicode `No` / `Nl` 类码位区（冻结表；禁止引入 unicode 类别 crate）。
 /// 照抄 ad_scan `unicodedata.category(ch) in ('No','Nl')` 的常见码位 + [`NUM_RANGES`]。
 const NO_NL_RANGES: &[(u32, u32)] = &[
-    (0x00B2, 0x00B3),   // ²³ (No)
-    (0x00B9, 0x00B9),   // ¹ (No)
-    (0x00BC, 0x00BE),   // ¼½¾ (No)
-    (0x0660, 0x0669),   // 阿拉伯-印度数字 (Nd→不计) — 略
+    (0x00B2, 0x00B3), // ²³ (No)
+    (0x00B9, 0x00B9), // ¹ (No)
+    (0x00BC, 0x00BE), // ¼½¾ (No)
+    (0x0660, 0x0669), // 阿拉伯-印度数字 (Nd→不计) — 略
     (0x06F0, 0x06F9),
     (0x0966, 0x096F),   // Devanagari 数字
     (0x09E6, 0x09EF),   // Bengali 数字
@@ -89,12 +82,17 @@ const NO_NL_RANGES: &[(u32, u32)] = &[
 #[inline]
 pub fn is_strong(sch: &Sch) -> bool {
     let cls = sch.cls;
+    // CJK 汉字（U+4E00..9FFF）只看 CORE/SUPP；非 CJK 同理 CORE/SUPP 即强。
     if cls.contains(Class::CORE) || cls.contains(Class::SUPP) {
         return true;
     }
-    if cls.contains(Class::ROMAN) || cls.contains(Class::ENCODED) {
-        return true;
+    // 快路径：CJK（含 Ext-A/假名/韩文）非 CORE/SUPP 者恒非强字符——`NUM_RANGES`/`NO_NL_RANGES`
+    // 内不含任何 CJK 码位，故可 O(1) 直接否决，省去约 48 次区间比较（热路径）。
+    if is_cjk(sch.orig) {
+        return false;
     }
+    // 注意：**不得**因 `ENCODED`/`ROMAN` 标志位直接判强——`⊙ ○ 〓` 等 So/Sm 符号
+    // 虽在编码表内，但不在 `NUM_RANGES` 且非 `No`/`Nl`，照抄 ad_scan 必须为非强字符。
     if is_in_num_range(sch.orig) {
         return true;
     }
@@ -148,7 +146,24 @@ pub fn is_plain_numeral(c: char) -> bool {
     if (0xFF10..=0xFF19).contains(&cp) {
         return true;
     }
-    PLAIN_NUMERAL_CJK.contains(&c)
+    matches!(
+        c,
+        '零' | '一'
+            | '二'
+            | '三'
+            | '四'
+            | '五'
+            | '六'
+            | '七'
+            | '八'
+            | '九'
+            | '十'
+            | '百'
+            | '千'
+            | '万'
+            | '俩'
+            | '两'
+    )
 }
 
 /// 是否外文字母（非 CJK / 非 ASCII / 在折叠表中即 `EXOTIC`）。
@@ -166,24 +181,70 @@ pub fn is_foreign_alpha(sch: &Sch) -> bool {
 /// 是否边缘标点（照抄 ad_scan `EDGE_PUNCT`）。
 #[inline]
 pub fn is_edge_punct(c: char) -> bool {
-    match c {
-        '*' | '.' | ',' | ';' | '~' | '$' | '(' | ')' | '/' | '_' | '!' | '?' | ':' | '#'
-        | '@' | '&' | '+' | '=' | '<' | '>' | '[' | ']' | '{' | '}' | '\\' | '|' | '-'
-        | '%' | '\'' | '"' => true,
-        '\u{00b7}' | '\u{30fb}' | '\u{ffe5}' | '\u{00a5}' | '\u{ff01}' | '\u{ff1f}'
-        | '\u{300a}' | '\u{300b}' => true,
-        _ => false,
-    }
+    matches!(
+        c,
+        '*' | '.'
+            | ','
+            | ';'
+            | '~'
+            | '$'
+            | '('
+            | ')'
+            | '/'
+            | '_'
+            | '!'
+            | '?'
+            | ':'
+            | '#'
+            | '@'
+            | '&'
+            | '+'
+            | '='
+            | '<'
+            | '>'
+            | '['
+            | ']'
+            | '{'
+            | '}'
+            | '\\'
+            | '|'
+            | '-'
+            | '%'
+            | '\''
+            | '"'
+            | '\u{00b7}'
+            | '\u{30fb}'
+            | '\u{ffe5}'
+            | '\u{00a5}'
+            | '\u{ff01}'
+            | '\u{ff1f}'
+            | '\u{ff08}'
+            | '\u{ff09}'
+            | '\u{300a}'
+            | '\u{300b}'
+    )
 }
 
 /// 是否 CJK 文本标点（照抄 ad_scan `CJK_TEXT_PUNCT`）。
 #[inline]
 pub fn is_cjk_text_punct(c: char) -> bool {
-    match c {
-        '，' | '。' | '！' | '？' | '、' | '；' | '：' | '…' | '—' | '·' | '～' => true,
-        '\u{201c}' | '\u{201d}' | '\u{2018}' | '\u{2019}' => true,
-        _ => false,
-    }
+    matches!(
+        c,
+        '，' | '。'
+            | '！'
+            | '？'
+            | '、'
+            | '；'
+            | '：'
+            | '…'
+            | '—'
+            | '·'
+            | '～'
+            | '\u{201c}'
+            | '\u{201d}'
+            | '\u{2018}'
+            | '\u{2019}'
+    )
 }
 
 /// 是否截断字（`CUTOFF` 且非 `CORE`/`SUPP`，照抄 ad_scan `CUTOFF_SET = ... - CORE - SUPP`）。
@@ -208,25 +269,37 @@ pub struct ContribOut {
 ///
 /// 顺序：`PLAIN_NUMERAL` → `CORE` → `SUPP` → `is_strong` → `EDGE_PUNCT`。
 /// `seen` 去重：首次出现即入集，即使未实际计分（如超上限）也不再重复检查。
-pub fn char_contributions(
-    chars: &[Sch],
-    region_mask: &[bool],
-    cfg: &ScoreConfig,
-) -> ContribOut {
-    let mut char_contrib: Vec<CharContrib> = Vec::new();
+pub fn char_contributions(chars: &[Sch], region_mask: &[bool], cfg: &ScoreConfig) -> ContribOut {
+    let mut char_contrib: Vec<CharContrib> = Vec::with_capacity(chars.len());
     let mut char_pts = 0.0f32;
     let mut plain_pts = 0.0f32;
     let mut punct_pts = 0.0f32;
     let mut plain_hits = 0u32;
     let mut edge_punct_hits = 0u32;
-    let mut seen: HashSet<char> = HashSet::new();
+    // `seen`：BMP 定长位图（65536 bit，栈上），增补平面走小 Vec 兜底。
+    let mut seen = [0u64; 1024];
+    let mut seen_hi: Vec<char> = Vec::new();
 
     for (i, sch) in chars.iter().enumerate() {
         if *region_mask.get(i).unwrap_or(&false) {
             continue;
         }
         let c = sch.orig;
-        if !seen.insert(c) {
+        let dup = if (c as usize) < 0x1_0000 {
+            let cp = c as usize;
+            let w = cp >> 6;
+            let b = 1u64 << (cp & 63);
+            let was = seen[w] & b != 0;
+            seen[w] |= b;
+            was
+        } else {
+            let was = seen_hi.contains(&c);
+            if !was {
+                seen_hi.push(c);
+            }
+            was
+        };
+        if dup {
             continue;
         }
         if is_plain_numeral(c) {
@@ -247,12 +320,9 @@ pub fn char_contributions(
                 weight: cfg.strong_core,
             });
         } else if sch.cls.contains(Class::SUPP) {
-            char_pts += cfg.strong_supp;
-            char_contrib.push(CharContrib {
-                cp: c as u32,
-                cls: sch.cls,
-                weight: cfg.strong_supp,
-            });
+            // S2：SUPP 只进 is_strong（候选枚举边缘锚点/强字统计 `ws`），**计分权重 0**。
+            // 保留本分支作为拦截点，防止 SUPP 字符落到下方 `is_strong`（会加 `strong_other`）。
+            // 这样普通散文（灵/五/衣/依…）不因补充强字表而普涨越过怀疑阈值。
         } else if is_strong(sch) {
             char_pts += cfg.strong_other;
             char_contrib.push(CharContrib {
@@ -319,6 +389,17 @@ mod tests {
     }
 
     #[test]
+    fn supp_char_strong_but_zero_score() {
+        // 氵 在 supp.tsv（不在 homo.tsv）→ 应为强字符（SUPP），但字符贡献权重 0（S2）。
+        let s = sch("氵", 0);
+        assert!(s.cls.contains(Class::SUPP), "氵 应打 SUPP 标志");
+        assert!(is_strong(&s), "氵 应为强字符（SUPP）");
+        let out = char_contributions(&[s], &[false], &ScoreConfig::default());
+        assert_eq!(out.char_pts, 0.0, "SUPP 计分权重应为 0");
+        assert!(out.char_contrib.is_empty(), "SUPP 不应产生 char_contrib");
+    }
+
+    #[test]
     fn normal_cjk_not_strong() {
         let s = sch("视", 0);
         assert!(!is_strong(&s), "视 不应为强字符");
@@ -352,5 +433,14 @@ mod tests {
         // 吴 只计一次（CORE = 1.0），视 不计分（普通 CJK）
         assert_eq!(out.char_pts, 1.0);
         assert_eq!(out.char_contrib.len(), 1);
+    }
+
+    /// H3：`is_foreign_alpha` 不得把 ASCII 算成外文；西里尔 `і` 应算外文；CJK `月` 不算。
+    #[test]
+    fn h3_foreign_alpha_ascii_excluded() {
+        assert!(!is_foreign_alpha(&sch("a", 0)), "ASCII 'a' 不是外文");
+        assert!(!is_foreign_alpha(&sch("Z", 0)), "ASCII 'Z' 不是外文");
+        assert!(is_foreign_alpha(&sch("і", 0)), "西里尔 і 应为外文");
+        assert!(!is_foreign_alpha(&sch("月", 0)), "CJK 月 不是外文");
     }
 }

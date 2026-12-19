@@ -126,6 +126,7 @@ impl Default for DecodeConfig {
 pub struct ScoreConfig {
     // 字符贡献权重与上限
     pub strong_core: f32,
+    /// 补充强字计分权重。S2 固定为 0：SUPP 只进 `is_strong`（候选枚举），不计分。
     pub strong_supp: f32,
     pub strong_other: f32,
     pub digit_weight: f32,
@@ -153,7 +154,7 @@ impl Default for ScoreConfig {
     fn default() -> Self {
         Self {
             strong_core: 1.0,
-            strong_supp: 0.99,
+            strong_supp: 0.0,
             strong_other: 1.0,
             digit_weight: 0.5,
             digit_kind_cap: 3,
