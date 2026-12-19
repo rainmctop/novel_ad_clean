@@ -34,6 +34,7 @@ struct Summary {
     raw_candidate_count: u64,
     candidate_count: u64,
     final_span_count: u64,
+    tier_c_count: u64,
     protected_count: u64,
     reject_count: u64,
     gate1_counts: Vec<(String, u64)>,
@@ -138,6 +139,9 @@ fn run_scan(
     let cfg = Config::default();
     let corpus =
         Corpus::prepare(&bytes, &assets, &cfg).map_err(|e| format!("语料预处理失败：{e}"))?;
+    let t_prepare = t0.elapsed();
+    let mut t_score = std::time::Duration::ZERO;
+    let mut t_rec = std::time::Duration::ZERO;
 
     let mut engine = ScoreEngine::default();
     if let Some(t) = threshold {
@@ -197,9 +201,19 @@ fn run_scan(
             byte_base: lines.byte_starts[l],
             sig: lines.sigs[l],
         };
-        let out = engine.score_line(&ctx);
+        let out = {
+            let _t = std::time::Instant::now();
+            let o = engine.score_line(&ctx);
+            t_score += _t.elapsed();
+            o
+        };
 
-        let rec = build_rec(l as u32, &out, chars);
+        let rec = {
+            let _t = std::time::Instant::now();
+            let r = build_rec(l as u32, &out, chars);
+            t_rec += _t.elapsed();
+            r
+        };
         if rec.suspect {
             summary.suspect_lines += 1;
             suspect_line_nos.push(l as u32);
@@ -207,6 +221,7 @@ fn run_scan(
         summary.raw_candidate_count += rec.raw.len() as u64;
         summary.candidate_count += rec.candidates.len() as u64;
         summary.final_span_count += rec.final_spans.len() as u64;
+        summary.tier_c_count += out.tier_c_count as u64;
         summary.protected_count += rec.protected.len() as u64;
         summary.reject_count += rec.rejects.len() as u64;
         for g in &rec.gate1 {
@@ -229,6 +244,12 @@ fn run_scan(
     }
 
     let elapsed = t0.elapsed();
+    eprintln!(
+        "[TIMING] prepare(ms)={:.3} score(ms)={:.3} rec(ms)={:.3}",
+        t_prepare.as_secs_f64() * 1000.0,
+        t_score.as_secs_f64() * 1000.0,
+        t_rec.as_secs_f64() * 1000.0
+    );
     let ns_per_char = if total_cp > 0 {
         elapsed.as_nanos() as f64 / total_cp as f64
     } else {
@@ -246,6 +267,7 @@ fn run_scan(
     println!("raw_candidates  : {}", summary.raw_candidate_count);
     println!("候选数(复核前)  : {}", summary.candidate_count);
     println!("final_spans     : {}", summary.final_span_count);
+    println!("Tier::C 数      : {}", summary.tier_c_count);
     println!("Protected 数    : {}", summary.protected_count);
     println!("rejects         : {}", summary.reject_count);
     let mut g1 = summary.gate1_counts.clone();

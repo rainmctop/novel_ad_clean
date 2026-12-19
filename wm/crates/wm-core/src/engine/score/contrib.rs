@@ -320,12 +320,9 @@ pub fn char_contributions(chars: &[Sch], region_mask: &[bool], cfg: &ScoreConfig
                 weight: cfg.strong_core,
             });
         } else if sch.cls.contains(Class::SUPP) {
-            char_pts += cfg.strong_supp;
-            char_contrib.push(CharContrib {
-                cp: c as u32,
-                cls: sch.cls,
-                weight: cfg.strong_supp,
-            });
+            // S2：SUPP 只进 is_strong（候选枚举边缘锚点/强字统计 `ws`），**计分权重 0**。
+            // 保留本分支作为拦截点，防止 SUPP 字符落到下方 `is_strong`（会加 `strong_other`）。
+            // 这样普通散文（灵/五/衣/依…）不因补充强字表而普涨越过怀疑阈值。
         } else if is_strong(sch) {
             char_pts += cfg.strong_other;
             char_contrib.push(CharContrib {
@@ -389,6 +386,17 @@ mod tests {
     fn cjk_homophone_is_strong() {
         let s = sch("吴", 0);
         assert!(is_strong(&s), "吴 应为强字符（CORE）");
+    }
+
+    #[test]
+    fn supp_char_strong_but_zero_score() {
+        // 氵 在 supp.tsv（不在 homo.tsv）→ 应为强字符（SUPP），但字符贡献权重 0（S2）。
+        let s = sch("氵", 0);
+        assert!(s.cls.contains(Class::SUPP), "氵 应打 SUPP 标志");
+        assert!(is_strong(&s), "氵 应为强字符（SUPP）");
+        let out = char_contributions(&[s], &[false], &ScoreConfig::default());
+        assert_eq!(out.char_pts, 0.0, "SUPP 计分权重应为 0");
+        assert!(out.char_contrib.is_empty(), "SUPP 不应产生 char_contrib");
     }
 
     #[test]

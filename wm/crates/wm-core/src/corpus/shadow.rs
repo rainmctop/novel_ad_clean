@@ -174,8 +174,10 @@ pub struct Shadow {
 impl Shadow {
     /// 构建影子串（**全书仅一次**）。截断字已随 `tables` 构建入表，无需单独传入。
     pub fn build(text: &str, tables: &BmpTables) -> Self {
-        // 精确容量：避免增长重分配（`chars().count()` 为一次廉价单遍）。
-        let mut chars: Vec<Sch> = Vec::with_capacity(text.chars().count());
+        // 容量估算：`len/2` 起步（CJK 约 3 B/字、ASCII 1 B/字，混合文本实测 2.5–3 B/字，
+        // 故 `len/2` 是**不触发增长**的安全上界），省去 `chars().count()` 的额外解码单遍。
+        // 极端 ASCII 文本（1 B/字）由 Vec 均摊增长兜底。
+        let mut chars: Vec<Sch> = Vec::with_capacity(text.len() / 2 + 16);
         for (byte, ch) in text.char_indices() {
             // 单次表查取全部分类/数字/折叠（合并 BMP 表，一条缓存行）。
             let (cls, digit, folded) = tables.lookup(ch);

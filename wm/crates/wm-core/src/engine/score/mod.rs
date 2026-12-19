@@ -58,6 +58,8 @@ pub struct ScoreOut {
     pub candidates: Vec<Span>,
     /// 复核 + 加固闸门后的最终片段（**门禁指标**）。
     pub final_spans: Vec<Span>,
+    /// 复核通过但加固闸门判 `Tier::C` 的片段数（**诊断**，不入 `final_spans`）。
+    pub tier_c_count: u32,
     /// Gate1 命中（行级/段级/颜文字/无同音字）。
     pub protected: Vec<ProtectHit>,
     /// 复核否决记录（诊断）。
@@ -214,6 +216,7 @@ impl ScoreEngine {
 
         // ---- 5c. 候选级保护 + 加固闸门（§2.3）----
         let mut final_spans: Vec<Span> = Vec::with_capacity(kept.len());
+        let mut tier_c_count: u32 = 0;
         for r in &kept {
             let has_brand = chars[r.ns..r.ne]
                 .iter()
@@ -229,8 +232,10 @@ impl ScoreEngine {
             let (tier, _sig) = review::gate(chars, r.ns, r.ne, &self.whitelist);
             if tier == Tier::B {
                 final_spans.push(span_of(chars, r.ns, r.ne));
+            } else {
+                // 非 B（Tier::C）：降为人工队列，不计入 final_spans。
+                tier_c_count += 1;
             }
-            // 非 B（Tier::C）：降为人工队列，不计入 final_spans。
         }
 
         let suspect = if self.require_regex && regex_hits.is_empty() {
@@ -256,6 +261,7 @@ impl ScoreEngine {
             raw_candidates: raw_candidate_spans,
             candidates: cand_spans,
             final_spans,
+            tier_c_count,
             protected: merge_protected(protected),
             rejects,
             suspect,

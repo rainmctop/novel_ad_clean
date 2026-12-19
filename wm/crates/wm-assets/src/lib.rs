@@ -4,7 +4,8 @@
 //! Python 训练侧与 Rust 推理侧共用**冻结表**（见 `tools/build_assets.py`）。
 
 use wm_core::assets::{
-    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable, WhiteList,
+    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable, SuppSet,
+    WhiteList,
 };
 use wm_core::error::Error;
 
@@ -14,6 +15,7 @@ pub static PHRASES: &[u8] = include_bytes!("../data/phrases.toml");
 pub static HOMO: &[u8] = include_bytes!("../data/homo.tsv");
 pub static FOLD: &[u8] = include_bytes!("../data/fold.tsv");
 pub static WHITELIST: &[u8] = include_bytes!("../data/whitelist.txt");
+pub static SUPP: &[u8] = include_bytes!("../data/supp.tsv");
 
 /// 打包为一个字节块（序列化格式见 AssetPipeline）。
 pub fn bundled() -> Vec<u8> {
@@ -38,6 +40,7 @@ pub fn load_assets() -> wm_core::Result<Assets> {
     let homo = HomoTable::parse_tsv(str_of(HOMO)?)?;
     let fold = FoldTable::parse_tsv(str_of(FOLD)?)?;
     let whitelist = WhiteList::parse_txt(str_of(WHITELIST)?);
+    let supp = SuppSet::parse_tsv(str_of(SUPP)?)?;
     Ok(Assets {
         fingerprint: Fingerprint::default(),
         cutoff,
@@ -45,6 +48,7 @@ pub fn load_assets() -> wm_core::Result<Assets> {
         homo,
         fold,
         whitelist,
+        supp,
     })
 }
 

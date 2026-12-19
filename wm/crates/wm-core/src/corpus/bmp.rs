@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::assets::{CutoffSet, FoldTable, HomoTable};
+use crate::assets::{CutoffSet, FoldTable, HomoTable, SuppSet};
 use crate::corpus::shadow::{Class, Dig, Sys};
 use crate::error::{Error, Result};
 
@@ -108,9 +108,42 @@ fn math_digit(c: char) -> Option<u8> {
     }
 }
 
+/// 圈号/括号/上下标等**编码数字**（`NUM_RANGES` 内的 `No` 数字形）→ 数值。
+///
+/// 照抄 ad_scan `unicodedata.numeric()` 语义：`⒐`(U+2490) 等未列入 `DIGIT_HOMO` 的
+/// 编码数字同样参与解码与 `exotic_signal` 统计。仅覆盖**明确数字形**（不含 `Ⓐ` 类
+/// `So` 圈字母，避免污染 `exotic`）。
+#[inline]
+fn enclosed_digit(c: char) -> Option<u8> {
+    let cp = c as u32;
+    let v = match cp {
+        0x2460..=0x2473 => 1 + (cp - 0x2460), // ①..⑳
+        0x2474..=0x2487 => 1 + (cp - 0x2474), // ⑴..⒇
+        0x2488..=0x249B => 1 + (cp - 0x2488), // ⒈..⒛
+        0x24EA | 0x24FF => 0,                 // ⓪ ⓿
+        0x2776..=0x277F => 1 + (cp - 0x2776), // ❶..❿
+        0x2780..=0x2789 => 1 + (cp - 0x2780), // ➀..➉
+        0x278A..=0x2793 => 1 + (cp - 0x278A), // ➊..➓
+        0x2070 => 0,                          // ⁰
+        0x2074..=0x2079 => 4 + (cp - 0x2074), // ⁴..⁹
+        0x00B9 => 1,                          // ¹
+        0x00B2 => 2,                          // ²
+        0x00B3 => 3,                          // ³
+        0xFF10..=0xFF19 => cp - 0xFF10,       // ０..９
+        _ => return None,
+    };
+    Some(v as u8)
+}
+
 impl BmpTables {
-    /// 构建查表（启动一次）。`homo` 提供字符→(值,强度)，`cutoff` 截断字，`fold` 折叠映射。
-    pub fn build(homo: &HomoTable, cutoff: &CutoffSet, fold: &FoldTable) -> Result<Self> {
+    /// 构建查表（启动一次）。`homo` 提供字符→(值,强度)，`cutoff` 截断字，`fold` 折叠映射，
+    /// `supp_set` 补充强字（S2：只打 [`Class::SUPP`] 标志，语义见 [`SuppSet`]）。
+    pub fn build(
+        homo: &HomoTable,
+        cutoff: &CutoffSet,
+        fold: &FoldTable,
+        supp_set: &SuppSet,
+    ) -> Result<Self> {
         let han_std: HashSet<char> = HAN_STD.chars().collect();
         let han_var: HashSet<char> = HAN_VAR.chars().collect();
         let brand: HashSet<char> = BRAND.chars().collect();
@@ -165,6 +198,21 @@ impl BmpTables {
                 }
                 if v <= 15 {
                     packed = pack_digit(v, st.min(3));
+                }
+            }
+
+            // ---- 补充强字（S2：只打 SUPP 标志；仅进 is_strong，不参与计分权重）----
+            if supp_set.chars.contains(&c) {
+                cls |= Class::SUPP;
+            }
+
+            // ---- 编码数字兜底（`NUM_RANGES` 内未列入 `DIGIT_HOMO` 的数字形，如 `⒐`）----
+            if packed == DIGIT_NONE {
+                if let Some(v) = enclosed_digit(c) {
+                    cls |= Class::ENCODED;
+                    if v <= 15 {
+                        packed = pack_digit(v, 2);
+                    }
                 }
             }
 
@@ -372,12 +420,14 @@ pub(crate) mod testdata {
     const HOMO_TSV: &str = include_str!("../../../wm-assets/data/homo.tsv");
     const CUTOFF_TXT: &str = include_str!("../../../wm-assets/data/cutoff.txt");
     const FOLD_TSV: &str = include_str!("../../../wm-assets/data/fold.tsv");
+    const SUPP_TSV: &str = include_str!("../../../wm-assets/data/supp.tsv");
 
     pub(crate) fn tables() -> BmpTables {
         let homo = HomoTable::parse_tsv(HOMO_TSV).expect("homo.tsv");
         let cutoff = CutoffSet::parse_txt(CUTOFF_TXT);
         let fold = FoldTable::parse_tsv(FOLD_TSV).expect("fold.tsv");
-        BmpTables::build(&homo, &cutoff, &fold).expect("build")
+        let supp = SuppSet::parse_tsv(SUPP_TSV).expect("supp.tsv");
+        BmpTables::build(&homo, &cutoff, &fold, &supp).expect("build")
     }
 }
 

@@ -68,6 +68,9 @@ pub(crate) fn edge_ad_flags(chars: &[Sch], region_mask: &[bool]) -> (Vec<bool>, 
 /// 枚举候选区间（码点下标）。
 ///
 /// 返回 `Vec<(start, end)>`，已排序：贪心不重叠 + 未覆盖正则区追加。
+///
+/// 性能：`edge_flags` 单遍预建；`ws`（强字）/`foreign_cnt`/`region_cnt` 在内层随 `e`
+/// **增量维护**，省去 3 条 O(n) 前缀和数组与 `ad_flags` 数组。
 pub fn enumerate_candidates(
     chars: &[Sch],
     regions: &[(usize, usize)],
@@ -79,17 +82,23 @@ pub fn enumerate_candidates(
         return vec![];
     }
 
-    // ---- 构建 ad_flags / edge_flags ----
-    let (ad_flags, edge_flags) = edge_ad_flags(chars, region_mask);
+    let covered = |i: usize| *region_mask.get(i).unwrap_or(&false);
 
-    // ---- 前缀和 ----
-    let mut ad_prefix = vec![0u32; n + 1];
-    let mut foreign_prefix = vec![0u32; n + 1];
-    let mut region_prefix = vec![0u32; n + 1];
-    for i in 0..n {
-        ad_prefix[i + 1] = ad_prefix[i] + u32::from(ad_flags[i]);
-        foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
-        region_prefix[i + 1] = region_prefix[i] + u32::from(region_mask[i]);
+    // ---- edge_flags（单遍；其余标志内联到枚举循环增量维护）----
+    let mut edge_flags: Vec<bool> = Vec::with_capacity(n);
+    for (i, sch) in chars.iter().enumerate() {
+        let edge = if is_strong(sch) || covered(i) {
+            true
+        } else if is_normal_cjk(sch) {
+            false
+        } else {
+            is_edge_punct(sch.orig)
+                || sch.cls.contains(Class::INVISIBLE)
+                || sch.orig.is_ascii_digit()
+                || is_foreign_alpha(sch)
+                || sch.orig.is_ascii_alphabetic()
+        };
+        edge_flags.push(edge);
     }
 
     // ---- 枚举 ----
@@ -100,7 +109,7 @@ pub fn enumerate_candidates(
     let plain_ratio_x10 = (cfg.plain_min_ratio * 10.0) as u32;
 
     // (start, end, ws, wl)
-    let mut cands: Vec<(usize, usize, u32, usize)> = Vec::with_capacity(n);
+    let mut cands: Vec<(usize, usize, u32, usize)> = Vec::new();
 
     for s in 0..n {
         if !edge_flags[s] {
@@ -108,9 +117,12 @@ pub fn enumerate_candidates(
         }
         let mut weak_run = 0u32;
         let end_bound = n.min(s + span_max);
-        // 增量维护 `eff_len(s, e)`（连续空白折叠为 1），避免内层 O(window) 重算。
+        // 增量维护 `eff_len(s, e)`（连续空白折叠为 1）与区间计数。
         let mut wl = 0usize;
         let mut prev_ws = false;
+        let mut ws = 0u32;
+        let mut foreign_cnt = 0u32;
+        let mut region_cnt = 0u32;
         for e in (s + 1)..=end_bound {
             let sch = &chars[e - 1];
             if is_cutoff(sch) {
@@ -121,6 +133,17 @@ pub fn enumerate_candidates(
                 wl += 1;
             }
             prev_ws = ws_char;
+
+            // 区间计数增量（覆盖字符 `e-1`）
+            if is_strong(sch) || covered(e - 1) {
+                ws += 1;
+            }
+            if is_foreign_alpha(sch) {
+                foreign_cnt += 1;
+            }
+            if covered(e - 1) {
+                region_cnt += 1;
+            }
 
             let is_weak = is_normal_cjk(sch) || is_cjk_text_punct(sch.orig);
             if is_weak {
@@ -143,9 +166,7 @@ pub fn enumerate_candidates(
                 break;
             }
 
-            let has_regex = region_prefix[e] - region_prefix[s] > 0;
-            let foreign_cnt = foreign_prefix[e] - foreign_prefix[s];
-            let ws = ad_prefix[e] - ad_prefix[s];
+            let has_regex = region_cnt > 0;
 
             let (min_len, min_ws, ratio_x10) = if has_regex || foreign_cnt >= 3 {
                 (
