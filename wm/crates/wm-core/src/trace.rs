@@ -55,7 +55,13 @@ pub struct Step {
 
 impl Step {
     pub fn new(engine: EngineId, kind: StepKind, start: u32, end: u32) -> Self {
-        Self { engine, kind, start, end, note: None }
+        Self {
+            engine,
+            kind,
+            start,
+            end,
+            note: None,
+        }
     }
 
     pub fn with_note(mut self, note: impl Into<String>) -> Self {
@@ -104,6 +110,11 @@ pub struct Reject {
 
 impl Reject {
     pub fn new(start: u32, end: u32, reason: RejectReason) -> Self {
-        Self { start, end, reason, detail: None }
+        Self {
+            start,
+            end,
+            reason,
+            detail: None,
+        }
     }
 }

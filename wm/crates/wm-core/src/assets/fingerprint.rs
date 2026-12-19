@@ -28,6 +28,9 @@ impl Fingerprint {
 
     /// 人类可读短串（用于报告头）。
     pub fn short(&self) -> String {
-        format!("{}:{:016x}:{:016x}", self.data_version, self.pinyin_digest, self.glyph_digest)
+        format!(
+            "{}:{:016x}:{:016x}",
+            self.data_version, self.pinyin_digest, self.glyph_digest
+        )
     }
 }

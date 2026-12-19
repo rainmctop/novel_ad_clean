@@ -1,3 +1,7 @@
 /target
-Cargo.lock
 *.wm_learn.db
+
+# P2: corpus and runtime artifacts
+corpus/
+*.wm_learn.db
+selftest_report.txt

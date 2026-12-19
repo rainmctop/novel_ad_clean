@@ -60,9 +60,11 @@ pub enum RegexFamily {
     Brand,
     Lingmeng,
     Qunliao,
+    Shoufa,
     Site,
     PinyinDigit,
     Roman,
+    Whitespace,
 }
 
 /// 正则命中。
@@ -72,6 +74,10 @@ pub struct RegexHit {
     pub family: RegexFamily,
     pub start: u32,
     pub end: u32,
+    /// 计分（`min(len, SCORE_REGEX_MAX)`）。
+    pub points: u8,
+    /// 是否由骨架折叠扫描得出（`via` = 骨架折叠）。
+    pub via_skeleton: bool,
 }
 
 /// 字符贡献（按字符全行去重，正则区间内不计）。
@@ -113,6 +119,7 @@ impl Evidence {
 }
 
 /// 单引擎产出。
+#[derive(Default)]
 pub struct EngineOut {
     /// 候选区间（码点下标）。
     pub candidates: Vec<Span>,
@@ -121,17 +128,6 @@ pub struct EngineOut {
     pub rejects: Vec<Reject>,
     /// 增量步骤（可审计）。
     pub steps: Vec<Step>,
-}
-
-impl Default for EngineOut {
-    fn default() -> Self {
-        Self {
-            candidates: Vec::new(),
-            evidence: Evidence::default(),
-            rejects: Vec::new(),
-            steps: Vec::new(),
-        }
-    }
 }
 
 /// 引擎契约。

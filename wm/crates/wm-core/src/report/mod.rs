@@ -14,7 +14,11 @@ pub struct Span {
 
 impl Span {
     pub fn new(start: u32, end: u32, text: impl Into<String>) -> Self {
-        Self { start, end, text: text.into() }
+        Self {
+            start,
+            end,
+            text: text.into(),
+        }
     }
 
     /// 跨度（码点数）。

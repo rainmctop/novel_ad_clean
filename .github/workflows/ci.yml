@@ -1,0 +1,116 @@
+name: CI
+
+# 触发：任意分支 push + PR + 手动。
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+# 同分支仅保留最新一次运行。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Cargo workspace 位于仓库子目录 wm/（仓库根为 monorepo 根）。
+defaults:
+  run:
+    working-directory: wm
+
+jobs:
+  # ---------------------------------------------------------------- lint
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+      # 骨架期用 -W warnings（不 deny），待 P5 清零后再收紧。
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -W warnings
+
+  # ---------------------------------------------------------- build-test
+  build-test:
+    name: build-test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm
+      - name: build (debug)
+        run: cargo build --workspace --locked
+      - name: build (release)
+        run: cargo build --workspace --release --locked
+      - name: test
+        run: cargo test --workspace --locked
+
+  # ------------------------------------------------------------ features
+  features:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm
+      - name: check serde
+        run: cargo check -p wm-core --features serde --locked
+      - name: check tracing
+        run: cargo check -p wm-core --features tracing --locked
+      - name: check serde,tracing
+        run: cargo check -p wm-core --features serde,tracing --locked
+
+  # ---------------------------------------------------------------- wasm
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm
+      - name: install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: wasm-pack build
+        run: wasm-pack build crates/wm-adapters/wm-wasm --target web -- --features wasm
+      - name: upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wm-wasm-pkg
+          path: wm/crates/wm-adapters/wm-wasm/pkg
+          if-no-files-found: error
+
+  # ----------------------------------------------------------------- msrv
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain 1.74
+        uses: dtolnay/rust-toolchain@1.74
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm
+      # 验证 Cargo.toml 中 rust-version 声明真实可编译。
+      - name: check workspace
+        run: cargo check --workspace --locked

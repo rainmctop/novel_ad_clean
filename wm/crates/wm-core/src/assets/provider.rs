@@ -4,12 +4,31 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use crate::assets::fingerprint::Fingerprint;
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 /// 截断字表：候选枚举遇之立即 break。
 #[derive(Clone, Debug, Default)]
 pub struct CutoffSet {
     pub chars: HashSet<char>,
+}
+
+impl CutoffSet {
+    /// 从纯文本解析：每行可含多字，跳过空白与 `#` 注释行。
+    pub fn parse_txt(s: &str) -> Self {
+        let mut chars = HashSet::new();
+        for line in s.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            for c in line.chars() {
+                if !c.is_whitespace() {
+                    chars.insert(c);
+                }
+            }
+        }
+        Self { chars }
+    }
 }
 
 /// 词组表：P1..P4 分级，用于形态句法精确匹配与强边收束/扩展拦截。
@@ -28,10 +47,79 @@ pub struct HomoTable {
     pub map: HashMap<char, (u8, u8)>,
 }
 
+impl HomoTable {
+    /// 从 TSV 解析：`字<TAB>digit<TAB>强度`。跳过空白行与 `#` 注释行。
+    pub fn parse_tsv(s: &str) -> Result<Self> {
+        let mut map = HashMap::new();
+        for (lineno, line) in s.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() != 3 {
+                return Err(Error::Asset(format!(
+                    "homo.tsv:{}: expected 3 tab-separated fields, got {}",
+                    lineno + 1,
+                    parts.len()
+                )));
+            }
+            let ch = parts[0].chars().next().ok_or_else(|| {
+                Error::Asset(format!("homo.tsv:{}: empty char field", lineno + 1))
+            })?;
+            let v: u8 = parts[1].trim().parse().map_err(|_| {
+                Error::Asset(format!(
+                    "homo.tsv:{}: invalid digit value '{}'",
+                    lineno + 1,
+                    parts[1]
+                ))
+            })?;
+            let st: u8 = parts[2].trim().parse().map_err(|_| {
+                Error::Asset(format!(
+                    "homo.tsv:{}: invalid strength '{}'",
+                    lineno + 1,
+                    parts[2]
+                ))
+            })?;
+            map.insert(ch, (v, st));
+        }
+        Ok(Self { map })
+    }
+}
+
 /// 折叠影子表：同形归一映射。
 #[derive(Clone, Debug, Default)]
 pub struct FoldTable {
     pub map: HashMap<char, char>,
+}
+
+impl FoldTable {
+    /// 从 TSV 解析：`源字<TAB>目标字母`。重复源字后写覆盖。
+    pub fn parse_tsv(s: &str) -> Result<Self> {
+        let mut map = HashMap::new();
+        for (lineno, line) in s.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() != 2 {
+                return Err(Error::Asset(format!(
+                    "fold.tsv:{}: expected 2 tab-separated fields, got {}",
+                    lineno + 1,
+                    parts.len()
+                )));
+            }
+            let src = parts[0].chars().next().ok_or_else(|| {
+                Error::Asset(format!("fold.tsv:{}: empty source field", lineno + 1))
+            })?;
+            let tgt = parts[1].chars().next().ok_or_else(|| {
+                Error::Asset(format!("fold.tsv:{}: empty target field", lineno + 1))
+            })?;
+            map.insert(src, tgt);
+        }
+        Ok(Self { map })
+    }
 }
 
 /// 白名单：Exact/Subseq/Repair 匹配的已知记号。

@@ -43,11 +43,21 @@ pub struct CorpusConfig {
     pub strip_invisible: bool,
     /// 非法 UTF-8 是否硬失败（必须 true，禁止静默丢字）。
     pub reject_invalid_utf8: bool,
+    /// 零宽/隐形码点区间（半开区间 `[lo, hi]`，含端点），供 L0 判定与清除。
+    /// 默认取自 [`crate::corpus::invisible::INVISIBLE_RANGES`]，禁止在别处再写死字面量。
+    pub zero_width_ranges: Vec<(u32, u32)>,
+    /// 是否启用折叠影子（同形归一）。关闭时影子串 `folded == orig`。
+    pub fold_enabled: bool,
 }
 
 impl Default for CorpusConfig {
     fn default() -> Self {
-        Self { strip_invisible: true, reject_invalid_utf8: true }
+        Self {
+            strip_invisible: true,
+            reject_invalid_utf8: true,
+            zero_width_ranges: crate::corpus::invisible::INVISIBLE_RANGES.to_vec(),
+            fold_enabled: true,
+        }
     }
 }
 
@@ -102,7 +112,12 @@ pub struct DecodeConfig {
 
 impl Default for DecodeConfig {
     fn default() -> Self {
-        Self { subseq_decoy_max: 3, repair_hamming_max: 1, trust_min_count: 2, glyph_promote_count: 2 }
+        Self {
+            subseq_decoy_max: 3,
+            repair_hamming_max: 1,
+            trust_min_count: 2,
+            glyph_promote_count: 2,
+        }
     }
 }
 
@@ -205,11 +220,24 @@ pub struct ArbiterConfig {
     pub veto_offset: f32,
     /// 两维 -1 直接 Skip。
     pub skip_two_neg: bool,
+    /// 分级阈值：加权和 ≥ `tier_a` → A 级（自动删）。
+    pub tier_a: f32,
+    /// 加权和 ≥ `tier_b` → B 级（默认勾选）。
+    pub tier_b: f32,
+    /// 加权和 ≥ `tier_c` → C 级（人工逐条）；否则 Skip。
+    pub tier_c: f32,
 }
 
 impl Default for ArbiterConfig {
     fn default() -> Self {
-        Self { weights: [1.0, 1.0, 0.3, 0.2, 1.0, 0.4], veto_offset: 1.0, skip_two_neg: true }
+        Self {
+            weights: [1.0, 1.0, 0.3, 0.2, 1.0, 0.4],
+            veto_offset: 1.0,
+            skip_two_neg: true,
+            tier_a: 0.70,
+            tier_b: 0.45,
+            tier_c: 0.20,
+        }
     }
 }
 
@@ -222,7 +250,9 @@ pub struct RouterConfig {
 
 impl Default for RouterConfig {
     fn default() -> Self {
-        Self { plain_cap_technical: 2 }
+        Self {
+            plain_cap_technical: 2,
+        }
     }
 }
 
@@ -237,7 +267,10 @@ pub struct LearnConfig {
 
 impl Default for LearnConfig {
     fn default() -> Self {
-        Self { hamming_max: 1, shared_default_db: false }
+        Self {
+            hamming_max: 1,
+            shared_default_db: false,
+        }
     }
 }
 
@@ -254,6 +287,10 @@ pub struct PerfConfig {
 
 impl Default for PerfConfig {
     fn default() -> Self {
-        Self { target_native_ms: 100, target_wasm_ms: 150, mem_factor: 3.0 }
+        Self {
+            target_native_ms: 100,
+            target_wasm_ms: 150,
+            mem_factor: 3.0,
+        }
     }
 }

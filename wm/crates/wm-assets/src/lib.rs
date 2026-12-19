@@ -3,7 +3,10 @@
 //! 所有语义**数据化**：运行时禁止调用 Unicode 库 / pypinyin / unidecode。
 //! Python 训练侧与 Rust 推理侧共用**冻结表**（见 `tools/build_assets.py`）。
 
-use wm_core::assets::{AssetProvider, Assets, EmbeddedAssets};
+use wm_core::assets::{
+    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable,
+};
+use wm_core::error::Error;
 
 /// 冻结数据字节。
 pub static CUTOFF: &[u8] = include_bytes!("../data/cutoff.txt");
@@ -25,4 +28,26 @@ pub fn provider() -> EmbeddedAssets {
 /// 便捷：直接加载内置资产。
 pub fn load() -> wm_core::Result<Assets> {
     provider().load()
+}
+
+/// 由内置 `include_bytes!` 冻结表直接构建 [`Assets`]（P2 打分引擎所需字段）。
+///
+/// 与 [`provider`] 的打包格式解耦：本函数按数据文件格式解析，供 CLI/测试直用。
+pub fn load_assets() -> wm_core::Result<Assets> {
+    let cutoff = CutoffSet::parse_txt(str_of(CUTOFF)?);
+    let homo = HomoTable::parse_tsv(str_of(HOMO)?)?;
+    let fold = FoldTable::parse_tsv(str_of(FOLD)?)?;
+    Ok(Assets {
+        fingerprint: Fingerprint::default(),
+        cutoff,
+        phrases: Default::default(),
+        homo,
+        fold,
+        whitelist: Default::default(),
+    })
+}
+
+/// 冻结字节 → UTF-8 字符串（非法即 [`Error::Asset`]）。
+fn str_of(bytes: &'static [u8]) -> wm_core::Result<&'static str> {
+    core::str::from_utf8(bytes).map_err(|e| Error::Asset(format!("内置资产非 UTF-8：{e}")))
 }

@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # Cargo workspace 位于子目录 wm/。
+  - package-ecosystem: cargo
+    directory: /wm
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - cargo
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github-actions

@@ -1,0 +1,106 @@
+//! P2 硬指标门禁：干净书 / FP / 颜文字 fixture 候选必须为 0。
+//!
+//! 指标 1/2/3（一票否决）：任何非零候选即 fail。
+//! 水印片段做正例 sanity（召回证据）。
+
+use wm_assets::load_assets;
+use wm_core::config::Config;
+use wm_core::corpus::Corpus;
+use wm_core::engine::score::ScoreEngine;
+use wm_core::engine::LineCtx;
+
+/// 扫描结果：候选数、嫌疑行数。
+struct Scan {
+    candidates: usize,
+    suspects: usize,
+}
+
+/// 对文本跑完整计分管线（含 Gate1 保护）。
+fn scan(text: &str) -> Scan {
+    let assets = load_assets().expect("load assets");
+    let cfg = Config::default();
+    let corpus = Corpus::prepare(text.as_bytes(), &assets, &cfg).expect("prepare corpus");
+    let engine = ScoreEngine::default();
+    let lines = &corpus.lines;
+    let mut candidates = 0usize;
+    let mut suspects = 0usize;
+    for l in 0..lines.len() {
+        let s = lines.starts[l] as usize;
+        let mut e = lines.starts[l + 1] as usize;
+        if e > s && corpus.shadow.chars[e - 1].orig == '\n' {
+            e -= 1;
+        }
+        if e > s && corpus.shadow.chars[e - 1].orig == '\r' {
+            e -= 1;
+        }
+        let chars = &corpus.shadow.chars[s..e];
+        let t: String = chars.iter().map(|c| c.orig).collect();
+        let ctx = LineCtx {
+            no: l as u32,
+            text: &t,
+            chars,
+            byte_base: lines.byte_starts[l],
+            sig: lines.sigs[l],
+        };
+        let out = engine.score_line(&ctx);
+        candidates += out.candidates.len();
+        if out.suspect {
+            suspects += 1;
+        }
+    }
+    Scan {
+        candidates,
+        suspects,
+    }
+}
+
+fn fixture(name: &str) -> String {
+    let path = format!("{}/../../tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("读取 {path} 失败: {e}"))
+}
+
+#[test]
+fn clean_sample_zero_candidates() {
+    let r = scan(&fixture("clean_sample.txt"));
+    assert_eq!(r.candidates, 0, "干净正文候选必须为 0（一票否决）");
+}
+
+#[test]
+fn fp_fixtures_zero_candidates() {
+    for name in [
+        "fp_ascii.txt",
+        "fp_date.txt",
+        "fp_unit.txt",
+        "fp_formula.txt",
+        "fp_japanese.txt",
+        "fp_author.txt",
+        "fp_emoticon.txt",
+    ] {
+        let r = scan(&fixture(name));
+        assert_eq!(r.candidates, 0, "FP fixture {name} 候选必须为 0");
+    }
+}
+
+#[test]
+fn wm_anchor_positive() {
+    // 品牌锚点片段：应有候选（召回正例 sanity）。
+    let r = scan(&fixture("wm_anchor.txt"));
+    assert!(r.candidates > 0, "水印锚点片段应产出候选");
+}
+
+#[test]
+fn wm_dense_positive() {
+    // 密集注入片段：至少有嫌疑行或候选。
+    let r = scan(&fixture("wm_dense.txt"));
+    assert!(
+        r.candidates > 0 || r.suspects > 0,
+        "密集水印片段应有嫌疑行或候选"
+    );
+}
+
+#[test]
+fn empty_line_no_panic() {
+    // 结尾空行（n=0）不得 panic（回归：0..=sat_sub 越界）。
+    let r = scan("少年远行。\n\n");
+    assert_eq!(r.candidates, 0);
+}

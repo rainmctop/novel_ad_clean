@@ -7,7 +7,7 @@ pub mod line;
 pub mod shadow;
 
 pub use bmp::BmpTables;
-pub use detect::{detect, decode, Encoding};
+pub use detect::{decode, detect, Encoding};
 pub use line::LineIndex;
 pub use shadow::{Class, Dig, Sch, Shadow, Sys};
 
@@ -28,8 +28,34 @@ pub struct Corpus {
 }
 
 impl Corpus {
-    /// 全书预处理：探测 → 清除 → 建影子串/行索引。
-    pub fn prepare(_bytes: &[u8], _assets: &Assets, _cfg: &Config) -> Result<Self> {
-        todo!("P1: 编排 L0 流水线，影子串仅构建一次")
+    /// 全书预处理：探测 → 解码 → 清除隐形 → BMP 建表 → 影子串/行索引（全书一次）。
+    pub fn prepare(bytes: &[u8], assets: &Assets, cfg: &Config) -> Result<Self> {
+        // 1. 编码探测 + 严格解码（非法字节报错，不静默丢字）。
+        let encoding = detect::detect(bytes)?;
+        let mut text = detect::decode(bytes, encoding)?;
+
+        // 2. 隐形字符清除（唯一允许的全局改写）。
+        let invisible_removed = invisible::strip_invisible(&mut text, &cfg.corpus);
+
+        // 3. BMP 分类/数字/折叠查表（启动一次）。
+        let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold)?;
+
+        // 4. 影子串 + 行索引（单遍构建）。关闭折叠时强制恒等。
+        let mut shadow = Shadow::build(&text, &tables);
+        if !cfg.corpus.fold_enabled {
+            for sch in shadow.chars.iter_mut() {
+                sch.folded = 0;
+            }
+        }
+        let lines = LineIndex::build(&text, &shadow);
+
+        Ok(Self {
+            text,
+            tables,
+            shadow,
+            lines,
+            encoding,
+            invisible_removed,
+        })
     }
 }
