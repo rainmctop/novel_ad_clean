@@ -45,16 +45,18 @@ pub struct SuppEntry {
     pub fold: char,
 }
 
-/// 双层查表：BMP 定长调色板数组 + 增补平面哈希。
+/// 双层查表：BMP 定长合并数组 + 增补平面哈希。
+///
+/// `bmp[cp]` 单次 4 字节载入即含全部分类/数字/折叠信息（**一条缓存行**），
+/// 取代原先三张分离的 64KB 数组（逐字需触 ∈3 条缓存行）：
+/// - 低 8 位：调色板索引 → [`Self::palette`]
+/// - 次 8 位：打包数字 `(st<<4)|v`；[`DIGIT_NONE`] = 非数字
+/// - 再次 8 位：折叠编码；`0` = 恒等，`1..=26` = `b'a' + (v-1)`
 pub struct BmpTables {
-    /// 调色板索引：`class_idx[cp]` → `palette` 下标。
-    class_idx: Box<[u8; 65536]>,
+    /// 合并查表：`(fold<<16) | (digit<<8) | palette_idx`。
+    bmp: Box<[u32; 65536]>,
     /// 去重后的 `Class` 组合（首现序，确定性；≤256）。
     palette: Vec<Class>,
-    /// 打包数字 `(st<<4)|v`；`0xFF` = 非数字。
-    digit: Box<[u8; 65536]>,
-    /// 折叠映射：`0` = 恒等；`1..=26` = 折叠为 `b'a' + (v-1)`（BMP 热路径，64KB）。
-    fold_map: Box<[u8; 65536]>,
     /// 增补平面（> U+FFFF）兜底。
     supp: HashMap<char, SuppEntry>,
 }
@@ -117,9 +119,7 @@ impl BmpTables {
         let cjk_punct: HashSet<char> = CJK_PUNCT.chars().collect();
         let hard_punct: HashSet<char> = HARD_PUNCT.chars().collect();
 
-        let mut class_idx: Box<[u8; 65536]> = Box::new([0u8; 65536]);
-        let mut digit: Box<[u8; 65536]> = Box::new([DIGIT_NONE; 65536]);
-        let mut fold_map: Box<[u8; 65536]> = Box::new([FOLD_NONE; 65536]);
+        let mut bmp: Box<[u32; 65536]> = Box::new([0u32; 65536]);
         let mut palette: Vec<Class> = vec![Class::NONE];
         let mut pal_index: HashMap<u32, u8> = HashMap::new();
         pal_index.insert(Class::NONE.0, 0);
@@ -188,7 +188,6 @@ impl BmpTables {
                     fold_u8 = 1 + (t as u8 - b'a');
                 }
             }
-            fold_map[cp as usize] = fold_u8;
 
             // ---- 颜文字 / 品牌锚点 ----
             if emoticon.contains(&c) {
@@ -210,8 +209,8 @@ impl BmpTables {
                 pal_index.insert(cls.0, i);
                 i
             };
-            class_idx[cp as usize] = idx;
-            digit[cp as usize] = packed;
+            // 单字一条 4 字节：调色板索引 | 数字 | 折叠。
+            bmp[cp as usize] = idx as u32 | ((packed as u32) << 8) | ((fold_u8 as u32) << 16);
         }
 
         // ---- 增补平面兜底：数学数字 + 折叠映射 ----
@@ -245,13 +244,34 @@ impl BmpTables {
             }
         }
 
-        Ok(Self {
-            class_idx,
-            palette,
-            digit,
-            fold_map,
-            supp,
-        })
+        Ok(Self { bmp, palette, supp })
+    }
+
+    /// 单次载入取全部分类/数字/折叠（热路径：`Shadow::build` 逐字一次表查）。
+    ///
+    /// 返回 `(cls, digit_u8, fold_u8)`。
+    #[inline(always)]
+    pub fn lookup(&self, c: char) -> (Class, u8, u8) {
+        let cp = c as u32;
+        if cp <= 0xFFFF {
+            let w = self.bmp[cp as usize];
+            (
+                self.palette[(w & 0xFF) as usize],
+                (w >> 8) as u8,
+                (w >> 16) as u8,
+            )
+        } else {
+            let e = self.supp.get(&c);
+            let cls = e.map_or(Class::NONE, |e| e.cls);
+            let digit = e
+                .and_then(|e| e.digit)
+                .map_or(DIGIT_NONE, |d| pack_digit(d.v, d.st));
+            let fold = match e {
+                Some(e) if e.fold.is_ascii_lowercase() => 1 + (e.fold as u8 - b'a'),
+                _ => FOLD_NONE,
+            };
+            (cls, digit, fold)
+        }
     }
 
     /// 取字符分类。BMP 走调色板数组，增补平面走 `supp`。
@@ -260,7 +280,7 @@ impl BmpTables {
         let cp = c as u32;
         if cp <= 0xFFFF {
             // ASCII（<128）即数组前缀，同样走两次数组访问，无哈希。
-            self.palette[self.class_idx[cp as usize] as usize]
+            self.palette[(self.bmp[cp as usize] & 0xFF) as usize]
         } else {
             self.supp.get(&c).map_or(Class::NONE, |e| e.cls)
         }
@@ -286,7 +306,7 @@ impl BmpTables {
     pub fn digit_u8(&self, c: char) -> u8 {
         let cp = c as u32;
         if cp <= 0xFFFF {
-            self.digit[cp as usize]
+            (self.bmp[cp as usize] >> 8) as u8
         } else {
             self.supp
                 .get(&c)
@@ -300,7 +320,7 @@ impl BmpTables {
     pub fn fold_u8(&self, c: char) -> u8 {
         let cp = c as u32;
         if cp <= 0xFFFF {
-            self.fold_map[cp as usize]
+            (self.bmp[cp as usize] >> 16) as u8
         } else {
             match self.supp.get(&c) {
                 Some(e) if e.fold.is_ascii_lowercase() => 1 + (e.fold as u8 - b'a'),
@@ -386,6 +406,24 @@ mod tests {
         assert!(t.cls('冥').contains(Class::CUTOFF), "冥 应为 CUTOFF");
     }
 
+    /// H1：`CUTOFF_EXTRA` 的「了/也/说」必须在截断字表内（曾经 cutoff.txt 为空导致缺失）。
+    #[test]
+    fn h1_cutoff_extra_present() {
+        use crate::corpus::shadow::Sch as SchChar;
+        use crate::engine::score::contrib::is_cutoff;
+        let t = tables();
+        for c in ['了', '也', '说', '小', '它', '难'] {
+            let s = SchChar {
+                orig: c,
+                byte: 0,
+                cls: t.cls(c),
+                folded: t.fold_u8(c),
+                digit: t.digit_u8(c),
+            };
+            assert!(is_cutoff(&s), "{c:?} 应为截断字（CUTOFF_EXTRA）");
+        }
+    }
+
     #[test]
     fn emoticon_not_core() {
         let t = tables();
@@ -433,9 +471,7 @@ mod tests {
         let a = tables();
         let b = tables();
         assert_eq!(a.palette, b.palette);
-        assert_eq!(a.class_idx.as_ref(), b.class_idx.as_ref());
-        assert_eq!(a.digit.as_ref(), b.digit.as_ref());
-        assert_eq!(a.fold_map.as_ref(), b.fold_map.as_ref());
+        assert_eq!(a.bmp.as_ref(), b.bmp.as_ref());
     }
 
     #[test]

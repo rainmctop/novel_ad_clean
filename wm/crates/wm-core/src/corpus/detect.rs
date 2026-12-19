@@ -172,16 +172,16 @@ mod tests {
     #[test]
     fn invalid_utf8_errors() {
         let bytes = [0xFFu8, 0xFE];
-        assert!(matches!(
-            validate_utf8(&bytes),
-            Err(Error::Encoding { .. })
-        ));
+        assert!(matches!(validate_utf8(&bytes), Err(Error::Encoding { .. })));
     }
 
     #[test]
     fn invalid_gbk_errors() {
         // 0x81 0x20：0x20 不是合法后继字节。
         let bytes = [0x81u8, 0x20];
-        assert!(matches!(decode(&bytes, Encoding::Gbk), Err(Error::Encoding { .. })));
+        assert!(matches!(
+            decode(&bytes, Encoding::Gbk),
+            Err(Error::Encoding { .. })
+        ));
     }
 }

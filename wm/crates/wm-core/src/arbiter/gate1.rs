@@ -87,11 +87,7 @@ fn is_kana(c: char) -> bool {
 // ================ 行级豁免 ================
 
 /// 行级豁免关键词（子串匹配，大小写不敏感）。
-const LINE_EXEMPT_KEYWORDS: &[&str] = &[
-    "<img",
-    "http://",
-    "https://",
-];
+const LINE_EXEMPT_KEYWORDS: &[&str] = &["<img", "http://", "https://"];
 
 /// 致谢行关键词。
 const LINE_EXEMPT_THANKS: &[&str] = &[
@@ -107,9 +103,8 @@ const LINE_EXEMPT_THANKS: &[&str] = &[
 /// 检查行级豁免。
 #[doc(hidden)]
 pub fn check_line_exempt(text: &str, chars: &[Sch]) -> Option<&'static str> {
-    let lower = text.to_lowercase();
     for kw in LINE_EXEMPT_KEYWORDS {
-        if lower.contains(kw) {
+        if contains_ascii_ci(text, kw) {
             return Some("图片/URL标签行");
         }
     }
@@ -121,10 +116,11 @@ pub fn check_line_exempt(text: &str, chars: &[Sch]) -> Option<&'static str> {
         return Some("致谢行");
     }
     // 横幅：【】+群/免费/中转
-    if text.contains('【') && text.contains('】') {
-        if text.contains('群') || text.contains("免费") || text.contains("中转") {
-            return Some("整行横幅");
-        }
+    if text.contains('【')
+        && text.contains('】')
+        && (text.contains('群') || text.contains("免费") || text.contains("中转"))
+    {
+        return Some("整行横幅");
     }
     // 横幅：月漪+群+号
     if text.contains("月漪") && text.contains('群') && text.contains('号') {
@@ -162,34 +158,152 @@ fn check_pure_emoticon_line(chars: &[Sch]) -> Option<&'static str> {
 
 // ================ 段级保护 ================
 
+/// 行特征（单遍扫描得出，用于跳过无关扫描器，保持语义等价）。
+#[derive(Default, Clone, Copy)]
+struct LineFlags {
+    ascii_alpha: bool,
+    ascii_alnum: bool,
+    digit: bool,
+    x: bool,
+    times: bool,
+    kana_or_no: bool,
+    label: bool,
+    emoticon: bool,
+    paren: bool,
+    mirror: bool,
+}
+
 /// 扫描段级保护模式，返回保护命中列表。
 #[doc(hidden)]
 pub fn scan_span_protects(chars: &[Sch]) -> Vec<ProtectHit> {
     let n = chars.len();
     let mut hits = Vec::new();
+    if n == 0 {
+        return hits;
+    }
 
-    // 各模式独立扫描，结果合并
-    scan_version_numbers(chars, &mut hits);
-    scan_measurements(chars, &mut hits);
-    scan_dates(chars, &mut hits);
-    scan_item_counts(chars, &mut hits);
-    scan_math_formulas(chars, &mut hits);
-    scan_japanese(chars, &mut hits);
-    scan_honorifics(chars, &mut hits);
-    scan_roman_labels(chars, &mut hits);
-    scan_pure_ascii_words(chars, &mut hits);
+    // ---- 单遍行特征：决定哪些扫描器需要运行（等价剪枝，不改变语义）----
+    let mut f = LineFlags::default();
+    for sch in chars {
+        let c = sch.orig;
+        if c.is_ascii_alphabetic() {
+            f.ascii_alpha = true;
+            f.ascii_alnum = true;
+        } else if c.is_ascii_digit() {
+            f.ascii_alnum = true;
+        }
+        if is_digit_char(sch) {
+            f.digit = true;
+        }
+        if c == 'X' || c == 'x' {
+            f.x = true;
+        }
+        if c == '×' {
+            f.times = true;
+        }
+        if is_kana(c) || c == 'の' {
+            f.kana_or_no = true;
+        }
+        if sch.cls.contains(Class::ROMAN) || c == 'α' || c == 'β' {
+            f.label = true;
+        }
+        if sch.cls.contains(Class::EMOTICON) {
+            f.emoticon = true;
+        }
+        if c == '(' || c == '（' || c == '[' {
+            f.paren = true;
+        }
+        if !c.is_ascii_alphanumeric()
+            && !crate::engine::score::contrib::is_cjk(c)
+            && !sch.cls.contains(Class::SEP)
+        {
+            f.mirror = true;
+        }
+    }
 
-    // 颜文字三联征
-    scan_emoticon_triples(chars, &mut hits);
+    // 各模式独立扫描（按行特征剪枝）
+    if f.ascii_alpha {
+        scan_version_numbers(chars, &mut hits);
+    }
+    if f.digit {
+        scan_measurements(chars, &mut hits);
+    }
+    if f.x {
+        scan_dates(chars, &mut hits);
+    }
+    if (f.x || f.times) && f.digit {
+        scan_item_counts(chars, &mut hits);
+    }
+    if f.ascii_alpha {
+        scan_math_formulas(chars, &mut hits);
+    }
+    if f.kana_or_no {
+        scan_japanese(chars, &mut hits);
+    }
+    if f.ascii_alpha {
+        scan_honorifics(chars, &mut hits);
+    }
+    if f.ascii_alpha || f.label {
+        scan_roman_labels(chars, &mut hits);
+    }
+    if f.ascii_alnum {
+        scan_pure_ascii_words(chars, &mut hits);
+    }
 
-    let _ = n;
+    // 颜文字三联征（含同音字前缀和，避免 O(n·W) 重算）
+    if f.emoticon || f.paren || f.mirror {
+        let hp = build_homo_prefix(chars);
+        scan_emoticon_triples(chars, &hp, &mut hits);
+    }
+
     hits
+}
+
+/// CORE/SUPP 同音字前缀和（`cjk_homophone_count` 的 O(1) 加速）。
+fn build_homo_prefix(chars: &[Sch]) -> Vec<u32> {
+    let mut p = vec![0u32; chars.len() + 1];
+    for i in 0..chars.len() {
+        let cls = chars[i].cls;
+        p[i + 1] = p[i] + u32::from(cls.contains(Class::CORE) || cls.contains(Class::SUPP));
+    }
+    p
 }
 
 /// ASCII 字母数字判断。
 #[inline]
 fn is_ascii_alnum(c: char) -> bool {
     c.is_ascii_alphanumeric()
+}
+
+/// 大小写不敏感 ASCII 子串查找（零分配，替代 `text.to_lowercase().contains(...)`）。
+fn contains_ascii_ci(hay: &str, needle: &str) -> bool {
+    let h = hay.as_bytes();
+    let nb = needle.as_bytes();
+    if nb.is_empty() || h.len() < nb.len() {
+        return false;
+    }
+    'outer: for i in 0..=(h.len() - nb.len()) {
+        for j in 0..nb.len() {
+            if h[i + j].to_ascii_lowercase() != nb[j] {
+                continue 'outer;
+            }
+        }
+        return true;
+    }
+    false
+}
+
+/// `chars[k..]` 是否以字面量 `lit`（区分大小写）开头。
+#[inline]
+fn starts_with_lit(chars: &[Sch], k: usize, lit: &str) -> bool {
+    let mut i = k;
+    for ch in lit.chars() {
+        if i >= chars.len() || chars[i].orig != ch {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// 数字判断（含全角、CJK 数词等通过 Sch.digit）。
@@ -211,8 +325,8 @@ fn scan_version_numbers(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         let mut k = i + 1;
         // 可选 'er'
         if k + 1 < n
-            && chars[k].orig.to_ascii_lowercase() == 'e'
-            && chars[k + 1].orig.to_ascii_lowercase() == 'r'
+            && chars[k].orig.eq_ignore_ascii_case(&'e')
+            && chars[k + 1].orig.eq_ignore_ascii_case(&'r')
         {
             k += 2;
         }
@@ -262,7 +376,6 @@ const UNITS: &[&str] = &["℃", "ml", "px", "μg", "%", "cm", "kg", "m3", "PM"];
 /// 计量：数字 + 单位。
 fn scan_measurements(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
-    let origs: Vec<char> = chars.iter().map(|s| s.orig).collect();
     for i in 0..n {
         if !is_digit_char(&chars[i]) {
             continue;
@@ -283,14 +396,9 @@ fn scan_measurements(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         if k < n && chars[k].orig == ' ' {
             k += 1;
         }
-        // 可选 /
-        if k < n && chars[k].orig == '/' && k + 1 < n {
-            // 检查后面是否跟着数字+单位（如 224μg/m3）
-        }
         // 匹配单位
-        let rest: String = origs[k..].iter().take(4).collect();
         for unit in UNITS {
-            if rest.starts_with(unit) {
+            if starts_with_lit(chars, k, unit) {
                 let end = k + unit.chars().count();
                 hits.push(ProtectHit {
                     start: start as u32,
@@ -416,8 +524,6 @@ fn scan_item_counts(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 /// 数学公式：cos / sin / tan / log + 变量数字串。
 fn scan_math_formulas(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
-    let origs: Vec<char> = chars.iter().map(|s| s.orig).collect();
-    let lower: Vec<char> = origs.iter().map(|c| c.to_ascii_lowercase()).collect();
     for prefix in &["cos", "sin", "tan", "log", "lim", "dy", "dx"] {
         let pchars: Vec<char> = prefix.chars().collect();
         let plen = pchars.len();
@@ -425,12 +531,13 @@ fn scan_math_formulas(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
             continue;
         }
         for i in 0..=(n - plen) {
-            if lower[i..i + plen] == pchars[..] {
+            let hit = (0..plen).all(|j| chars[i + j].orig.to_ascii_lowercase() == pchars[j]);
+            if hit {
                 let start = i;
                 let mut k = i + plen;
                 // 消费后续变量/数字/运算符串
                 while k < n {
-                    let c = origs[k];
+                    let c = chars[k].orig;
                     if is_digit_char(&chars[k])
                         || c.is_ascii_alphabetic()
                         || c == '/'
@@ -492,7 +599,10 @@ fn scan_japanese(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         let c0 = chars[i].orig;
         let c1 = chars[i + 1].orig;
         let c2 = chars[i + 2].orig;
-        if crate::engine::score::contrib::is_cjk(c0) && c1 == 'の' && crate::engine::score::contrib::is_cjk(c2) {
+        if crate::engine::score::contrib::is_cjk(c0)
+            && c1 == 'の'
+            && crate::engine::score::contrib::is_cjk(c2)
+        {
             hits.push(ProtectHit {
                 start: i as u32,
                 end: (i + 3) as u32,
@@ -505,7 +615,6 @@ fn scan_japanese(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 /// 称谓：Dr. / Mr. / Ms. + 字母。
 fn scan_honorifics(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
-    let origs: Vec<char> = chars.iter().map(|s| s.orig).collect();
     for prefix in &["Dr.", "Mr.", "Ms.", "Dr", "Mr", "Ms"] {
         let pchars: Vec<char> = prefix.chars().collect();
         let plen = pchars.len();
@@ -513,15 +622,15 @@ fn scan_honorifics(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
             continue;
         }
         for i in 0..=(n - plen) {
-            if origs[i..i + plen] == pchars[..] {
+            if (0..plen).all(|j| chars[i + j].orig == pchars[j]) {
                 let mut k = i + plen;
                 // 可选 '.'
-                if k < n && origs[k] == '.' {
+                if k < n && chars[k].orig == '.' {
                     k += 1;
                 }
                 // 跟字母
-                if k < n && origs[k].is_ascii_alphabetic() {
-                    while k < n && origs[k].is_ascii_alphabetic() {
+                if k < n && chars[k].orig.is_ascii_alphabetic() {
+                    while k < n && chars[k].orig.is_ascii_alphabetic() {
                         k += 1;
                     }
                     hits.push(ProtectHit {
@@ -538,10 +647,11 @@ fn scan_honorifics(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 /// 罗马标签：part / 型 / 号 / 药剂 + Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ α β。
 fn scan_roman_labels(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
-    let label_chars: &[char] = &['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'α', 'β', 'ⅰ', 'ⅱ', 'ⅲ', 'ⅳ', 'ⅴ'];
+    let label_chars: &[char] = &[
+        'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'α', 'β', 'ⅰ', 'ⅱ', 'ⅲ', 'ⅳ', 'ⅴ',
+    ];
 
     // 前缀词 + 罗马标签
-    let origs: Vec<char> = chars.iter().map(|s| s.orig).collect();
     for prefix in &["part", "Part", "PART"] {
         let pchars: Vec<char> = prefix.chars().collect();
         let plen = pchars.len();
@@ -549,9 +659,9 @@ fn scan_roman_labels(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
             continue;
         }
         for i in 0..=(n - plen) {
-            if origs[i..i + plen] == pchars[..] {
+            if (0..plen).all(|j| chars[i + j].orig == pchars[j]) {
                 let mut k = i + plen;
-                if k < n && label_chars.contains(&origs[k]) {
+                if k < n && label_chars.contains(&chars[k].orig) {
                     k += 1;
                     hits.push(ProtectHit {
                         start: i as u32,
@@ -603,7 +713,8 @@ fn scan_pure_ascii_words(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         // 可含 . 和 - （如 user10086 / wsxrfvyni / V1.0.02）
         while i < n {
             let c = chars[i].orig;
-            if c.is_ascii_alphanumeric() || (c == '.' && i + 1 < n && chars[i + 1].orig.is_ascii_alphanumeric())
+            if c.is_ascii_alphanumeric()
+                || (c == '.' && i + 1 < n && chars[i + 1].orig.is_ascii_alphanumeric())
             {
                 i += 1;
             } else {
@@ -628,19 +739,17 @@ fn scan_pure_ascii_words(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 // ================ 颜文字三联征 ================
 
 /// 颜文字三联征扫描。
-fn scan_emoticon_triples(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
-    let n = chars.len();
+fn scan_emoticon_triples(chars: &[Sch], homo_prefix: &[u32], hits: &mut Vec<ProtectHit>) {
     // 1. 括号配对：() （） [] 且区间长度 ≤20
-    scan_paren_pairs(chars, hits);
+    scan_paren_pairs(chars, homo_prefix, hits);
     // 2. 镜像重复：相同字符左右对称
-    scan_mirror(chars, hits);
+    scan_mirror(chars, homo_prefix, hits);
     // 3. 颜面语法：全为非普通CJK 且 CJK同音字=0 且含EMOTICON/HARD_PUNCT
-    scan_emoticon_grammar(chars, hits);
-    let _ = n;
+    scan_emoticon_grammar(chars, homo_prefix, hits);
 }
 
 /// 括号配对扫描。
-fn scan_paren_pairs(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
+fn scan_paren_pairs(chars: &[Sch], homo_prefix: &[u32], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     let open_chars: &[char] = &['(', '（', '['];
     let close_chars: &[char] = &[')', '）', ']'];
@@ -657,7 +766,7 @@ fn scan_paren_pairs(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         let max_j = (i + 21).min(n);
         for j in (i + 1)..max_j {
             if chars[j].orig == close {
-                let homo = cjk_homophone_count(chars, i, j + 1);
+                let homo = homo_prefix[j + 1] - homo_prefix[i];
                 if homo == 0 {
                     hits.push(ProtectHit {
                         start: i as u32,
@@ -672,11 +781,18 @@ fn scan_paren_pairs(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 }
 
 /// 镜像重复扫描：相同字符左右对称分布（⊙…⊙ / ≧…≦ / °…°）。
-fn scan_mirror(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
+///
+/// 仅对**颜文字类符号**生效：跳过 ASCII 字母数字、CJK 汉字与一切分隔符类
+/// （`Class::SEP`：空白 / ASCII 标点 / 中文文本标点 / 括号引号），
+/// 否则普通散文里的重复标点（`，` `：` 空格 `「」`）会误报为镜像。
+fn scan_mirror(chars: &[Sch], homo_prefix: &[u32], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     for i in 0..n {
         let c = chars[i].orig;
-        if c.is_ascii_alphanumeric() || crate::engine::score::contrib::is_cjk(c) {
+        if c.is_ascii_alphanumeric()
+            || crate::engine::score::contrib::is_cjk(c)
+            || chars[i].cls.contains(Class::SEP)
+        {
             continue;
         }
         // 向后搜索相同字符
@@ -684,7 +800,7 @@ fn scan_mirror(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         for j in (i + 2)..max_j {
             if chars[j].orig == c {
                 // 检查 [i, j+1] 区间
-                let homo = cjk_homophone_count(chars, i, j + 1);
+                let homo = (homo_prefix[j + 1] - homo_prefix[i]) as usize;
                 if homo == 0 {
                     hits.push(ProtectHit {
                         start: i as u32,
@@ -699,7 +815,7 @@ fn scan_mirror(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 }
 
 /// 颜面语法扫描：区间全为非普通CJK 且 CJK同音字=0 且含EMOTICON/HARD_PUNCT。
-fn scan_emoticon_grammar(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
+fn scan_emoticon_grammar(chars: &[Sch], homo_prefix: &[u32], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     if n < 2 {
         return;
@@ -708,17 +824,14 @@ fn scan_emoticon_grammar(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let mut i = 0;
     while i < n {
         let sch = &chars[i];
-        if crate::engine::score::contrib::is_normal_cjk(sch)
-            || sch.orig.is_ascii_alphanumeric()
-        {
+        if crate::engine::score::contrib::is_normal_cjk(sch) || sch.orig.is_ascii_alphanumeric() {
             i += 1;
             continue;
         }
         let start = i;
         while i < n {
             let s = &chars[i];
-            if crate::engine::score::contrib::is_normal_cjk(s) || s.orig.is_ascii_alphanumeric()
-            {
+            if crate::engine::score::contrib::is_normal_cjk(s) || s.orig.is_ascii_alphanumeric() {
                 break;
             }
             i += 1;
@@ -727,11 +840,13 @@ fn scan_emoticon_grammar(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         if end - start < 2 {
             continue;
         }
-        let homo = cjk_homophone_count(chars, start, end);
-        let has_emoticon_or_punct = chars[start..end]
+        let homo = (homo_prefix[end] - homo_prefix[start]) as usize;
+        // 必须含**颜文字构件**（`Class::EMOTICON`）才算颜面语法；纯硬标点（引号/括号）
+        // 属正常中文行文，不能据此保护，否则对话引号行会大面积误报。
+        let has_emoticon = chars[start..end]
             .iter()
-            .any(|s| s.cls.contains(Class::EMOTICON) || s.cls.contains(Class::HARD_PUNCT));
-        if homo == 0 && has_emoticon_or_punct {
+            .any(|s| s.cls.contains(Class::EMOTICON));
+        if homo == 0 && has_emoticon {
             hits.push(ProtectHit {
                 start: start as u32,
                 end: end as u32,
@@ -807,26 +922,37 @@ mod tests {
     #[test]
     fn version_number_protected() {
         let r = run("当前版本V1.0.32已发布");
-        assert!(r.protected.iter().any(|p| p.reason == ProtectReason::VersionNumber));
+        assert!(r
+            .protected
+            .iter()
+            .any(|p| p.reason == ProtectReason::VersionNumber));
     }
 
     #[test]
     fn measurement_protected() {
         let r = run("温度23℃湿度500ml");
-        assert!(r.protected.iter().any(|p| p.reason == ProtectReason::Measurement));
+        assert!(r
+            .protected
+            .iter()
+            .any(|p| p.reason == ProtectReason::Measurement));
     }
 
     #[test]
     fn date_placeholder_protected() {
         let r = run("XX年5月28日更新");
-        assert!(r.protected.iter().any(|p| p.reason == ProtectReason::DatePlaceholder));
+        assert!(r
+            .protected
+            .iter()
+            .any(|p| p.reason == ProtectReason::DatePlaceholder));
     }
 
     #[test]
     fn emoticon_paren_protected() {
         let r = run("(⊙.⊙)ა好可爱");
         assert!(
-            r.protected.iter().any(|p| p.reason == ProtectReason::EmoticonParen),
+            r.protected
+                .iter()
+                .any(|p| p.reason == ProtectReason::EmoticonParen),
             "括号配对应保护"
         );
     }
@@ -869,19 +995,40 @@ mod tests {
                     ($body)(&mut h);
                     std::hint::black_box(&h);
                 }
-                println!("{:<20} {:?}  {:.3} us", $name, t0.elapsed(), t0.elapsed().as_secs_f64() * 1e6 / n as f64);
+                println!(
+                    "{:<20} {:?}  {:.3} us",
+                    $name,
+                    t0.elapsed(),
+                    t0.elapsed().as_secs_f64() * 1e6 / n as f64
+                );
             }};
         }
-        t!("version", |h: &mut Vec<ProtectHit>| scan_version_numbers(c, h));
+        t!("version", |h: &mut Vec<ProtectHit>| scan_version_numbers(
+            c, h
+        ));
         t!("measure", |h: &mut Vec<ProtectHit>| scan_measurements(c, h));
         t!("dates", |h: &mut Vec<ProtectHit>| scan_dates(c, h));
-        t!("itemcount", |h: &mut Vec<ProtectHit>| scan_item_counts(c, h));
+        t!("itemcount", |h: &mut Vec<ProtectHit>| scan_item_counts(
+            c, h
+        ));
         t!("math", |h: &mut Vec<ProtectHit>| scan_math_formulas(c, h));
         t!("japanese", |h: &mut Vec<ProtectHit>| scan_japanese(c, h));
-        t!("honorifics", |h: &mut Vec<ProtectHit>| scan_honorifics(c, h));
-        t!("romanlabels", |h: &mut Vec<ProtectHit>| scan_roman_labels(c, h));
-        t!("pureascii", |h: &mut Vec<ProtectHit>| scan_pure_ascii_words(c, h));
-        t!("emoticon", |h: &mut Vec<ProtectHit>| scan_emoticon_triples(c, h));
-        t!("all", |h: &mut Vec<ProtectHit>| { let _ = scan_span_protects(c); });
+        t!("honorifics", |h: &mut Vec<ProtectHit>| scan_honorifics(
+            c, h
+        ));
+        t!("romanlabels", |h: &mut Vec<ProtectHit>| scan_roman_labels(
+            c, h
+        ));
+        t!(
+            "pureascii",
+            |h: &mut Vec<ProtectHit>| scan_pure_ascii_words(c, h)
+        );
+        let hp = build_homo_prefix(c);
+        t!("emoticon", |h: &mut Vec<ProtectHit>| scan_emoticon_triples(
+            c, &hp, h
+        ));
+        t!("all", |_h: &mut Vec<ProtectHit>| {
+            let _ = scan_span_protects(c);
+        });
     }
 }

@@ -47,7 +47,7 @@ impl Corpus {
                 sch.folded = 0;
             }
         }
-        let lines = LineIndex::build(&text, &shadow);
+        let lines = LineIndex::from_chars(&text, &shadow.chars);
 
         Ok(Self {
             text,

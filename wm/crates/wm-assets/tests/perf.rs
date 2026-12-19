@@ -147,5 +147,9 @@ fn recall_on_synthetic_dense() {
         hit,
         recall * 100.0
     );
-    assert!(recall >= 0.9, "合成密集书召回应 ≥90%，实际 {:.1}%", recall * 100.0);
+    assert!(
+        recall >= 0.9,
+        "合成密集书召回应 ≥90%，实际 {:.1}%",
+        recall * 100.0
+    );
 }

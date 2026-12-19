@@ -4,7 +4,6 @@
 //! 删除留给后续区间收集；`Sch.byte` 是**原文字节偏移**（增补平面必须正确）。
 
 use crate::corpus::bmp::{sys_of, BmpTables, DIGIT_NONE};
-use crate::corpus::line::LineIndex;
 
 /// `Class` 位标志。以 `u32` 位域实现（核心零依赖，不引入 bitflags）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -166,12 +165,10 @@ impl Sch {
     }
 }
 
-/// 全书影子串 + 行索引（单遍构建：脚步子串与行签名同步产出）。
+/// 全书影子串（**全书仅一次**构建，行索引由 [`crate::corpus::LineIndex`] 另行承载）。
 pub struct Shadow {
     /// 全文字符影子（码点序）。
     pub chars: Vec<Sch>,
-    /// 行索引与行签名。
-    pub lines: LineIndex,
 }
 
 impl Shadow {
@@ -180,16 +177,17 @@ impl Shadow {
         // 精确容量：避免增长重分配（`chars().count()` 为一次廉价单遍）。
         let mut chars: Vec<Sch> = Vec::with_capacity(text.chars().count());
         for (byte, ch) in text.char_indices() {
+            // 单次表查取全部分类/数字/折叠（合并 BMP 表，一条缓存行）。
+            let (cls, digit, folded) = tables.lookup(ch);
             chars.push(Sch {
                 orig: ch,
                 byte: byte as u32,
-                cls: tables.cls(ch),
-                folded: tables.fold_u8(ch),
-                digit: tables.digit_u8(ch),
+                cls,
+                folded,
+                digit,
             });
         }
-        let lines = LineIndex::from_chars(text, &chars);
-        Shadow { chars, lines }
+        Shadow { chars }
     }
 }
 
@@ -235,20 +233,22 @@ mod tests {
     fn line_starts_and_signatures() {
         let text = "a\nb\nc";
         let sh = Shadow::build(text, &tables());
-        assert_eq!(sh.lines.len(), 3);
-        assert_eq!(sh.lines.starts.len(), 4); // 3 行 + 末尾哨兵
-        assert_eq!(sh.lines.sigs.len(), 3);
+        let lines = crate::corpus::LineIndex::from_chars(text, &sh.chars);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.starts.len(), 4); // 3 行 + 末尾哨兵
+        assert_eq!(lines.sigs.len(), 3);
         // sig[i] == 该行所有 cls 的 OR
         let or_of = |c: char| tables().cls(c);
-        assert_eq!(sh.lines.sigs[0], or_of('a'));
+        assert_eq!(lines.sigs[0], or_of('a'));
     }
 
     #[test]
     fn sig_is_or_of_line() {
         let text = "aΣb\n月";
         let sh = Shadow::build(text, &tables());
+        let lines = crate::corpus::LineIndex::from_chars(text, &sh.chars);
         let expect0 = tables().cls('a') | tables().cls('Σ') | tables().cls('b');
-        assert_eq!(sh.lines.sigs[0], expect0);
+        assert_eq!(lines.sigs[0], expect0);
     }
 
     #[test]
@@ -256,11 +256,12 @@ mod tests {
         let t = tables();
         for text in ["", "\n", "a", "中", "\n\n\n", "𐌍"] {
             let sh = Shadow::build(text, &t);
+            let lines = crate::corpus::LineIndex::from_chars(text, &sh.chars);
             if text.is_empty() {
-                assert_eq!(sh.lines.len(), 0);
+                assert_eq!(lines.len(), 0);
             } else {
                 // starts 含哨兵 → lines.len() + 1
-                assert_eq!(sh.lines.starts.len(), sh.lines.len() + 1);
+                assert_eq!(lines.starts.len(), lines.len() + 1);
             }
         }
     }
@@ -279,11 +280,6 @@ mod tests {
         let t0 = Instant::now();
         let sh = Shadow::build(&text, &t);
         let dt = t0.elapsed();
-        eprintln!(
-            "1MB Shadow::build: {:?} (chars={}, lines={})",
-            dt,
-            sh.chars.len(),
-            sh.lines.len()
-        );
+        eprintln!("1MB Shadow::build: {:?} (chars={})", dt, sh.chars.len(),);
     }
 }

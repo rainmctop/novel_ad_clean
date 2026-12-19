@@ -18,9 +18,12 @@ struct LineRec {
     no: u32,
     score: f32,
     suspect: bool,
+    raw: Vec<(u32, u32, String)>,
     candidates: Vec<(u32, u32, String)>,
+    final_spans: Vec<(u32, u32, String)>,
     protected: Vec<(u32, u32, String)>,
     gate1: Vec<String>,
+    rejects: Vec<String>,
 }
 
 /// 汇总统计。
@@ -28,8 +31,11 @@ struct LineRec {
 struct Summary {
     total_lines: u64,
     suspect_lines: u64,
+    raw_candidate_count: u64,
     candidate_count: u64,
+    final_span_count: u64,
     protected_count: u64,
+    reject_count: u64,
     gate1_counts: Vec<(String, u64)>,
 }
 
@@ -130,19 +136,23 @@ fn run_scan(
     let assets = wm_assets::load_assets().map_err(|e| format!("资产加载失败：{e}"))?;
     let bytes = std::fs::read(book).map_err(|e| format!("读取 `{book}` 失败：{e}"))?;
     let cfg = Config::default();
-    let corpus = Corpus::prepare(&bytes, &assets, &cfg).map_err(|e| format!("语料预处理失败：{e}"))?;
+    let corpus =
+        Corpus::prepare(&bytes, &assets, &cfg).map_err(|e| format!("语料预处理失败：{e}"))?;
 
     let mut engine = ScoreEngine::default();
     if let Some(t) = threshold {
         engine.threshold = t;
     }
+    engine.whitelist = assets.whitelist.entries.clone();
 
     let shadow = &corpus.shadow;
     let lines = &corpus.lines;
     let total_lines = lines.len();
 
-    let mut summary = Summary::default();
-    summary.total_lines = total_lines as u64;
+    let mut summary = Summary {
+        total_lines: total_lines as u64,
+        ..Default::default()
+    };
 
     // 全书 ASCII / 颜文字浓度（一次统计）。
     let mut ascii_cnt: u64 = 0;
@@ -160,6 +170,7 @@ fn run_scan(
     let mut recs: Vec<LineRec> = Vec::new();
     let mut suspect_line_nos: Vec<u32> = Vec::new();
 
+    let total_chars = shadow.chars.len();
     for l in 0..total_lines {
         let s = lines.starts[l] as usize;
         let mut ce = lines.starts[l + 1] as usize;
@@ -171,10 +182,17 @@ fn run_scan(
             ce -= 1;
         }
         let chars = &shadow.chars[s..ce];
-        let text: String = chars.iter().map(|c| c.orig).collect();
+        // 原文按字节切片复用（不再逐行重建 String）。
+        let bs = lines.byte_starts[l] as usize;
+        let be = if ce < total_chars {
+            shadow.chars[ce].byte as usize
+        } else {
+            corpus.text.len()
+        };
+        let text: &str = &corpus.text[bs..be];
         let ctx = LineCtx {
             no: l as u32,
-            text: &text,
+            text,
             chars,
             byte_base: lines.byte_starts[l],
             sig: lines.sigs[l],
@@ -186,8 +204,11 @@ fn run_scan(
             summary.suspect_lines += 1;
             suspect_line_nos.push(l as u32);
         }
+        summary.raw_candidate_count += rec.raw.len() as u64;
         summary.candidate_count += rec.candidates.len() as u64;
+        summary.final_span_count += rec.final_spans.len() as u64;
         summary.protected_count += rec.protected.len() as u64;
+        summary.reject_count += rec.rejects.len() as u64;
         for g in &rec.gate1 {
             if let Some(slot) = summary.gate1_counts.iter_mut().find(|(k, _)| k == g) {
                 slot.1 += 1;
@@ -197,7 +218,11 @@ fn run_scan(
         }
 
         // stdout：仅打印有信号的行，避免长书刷屏。
-        if rec.suspect || !rec.candidates.is_empty() || !rec.protected.is_empty() {
+        if rec.suspect
+            || !rec.candidates.is_empty()
+            || !rec.final_spans.is_empty()
+            || !rec.protected.is_empty()
+        {
             print_line(&rec);
         }
         recs.push(rec);
@@ -218,8 +243,11 @@ fn run_scan(
     println!("总码点数        : {}", shadow.chars.len());
     println!("隐形清除        : {}", corpus.invisible_removed);
     println!("嫌疑行数        : {}", summary.suspect_lines);
-    println!("候选数          : {}", summary.candidate_count);
+    println!("raw_candidates  : {}", summary.raw_candidate_count);
+    println!("候选数(复核前)  : {}", summary.candidate_count);
+    println!("final_spans     : {}", summary.final_span_count);
     println!("Protected 数    : {}", summary.protected_count);
+    println!("rejects         : {}", summary.reject_count);
     let mut g1 = summary.gate1_counts.clone();
     g1.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     println!("Gate1 命中分布  :");
@@ -256,18 +284,27 @@ fn run_scan(
 
 /// 构造单行记录。
 fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) -> LineRec {
-    let candidates: Vec<(u32, u32, String)> = out
-        .candidates
-        .iter()
-        .map(|s| (s.start, s.end, s.text.clone()))
-        .collect();
+    let to_pairs = |spans: &[wm_core::report::Span]| -> Vec<(u32, u32, String)> {
+        spans
+            .iter()
+            .map(|s| (s.start, s.end, s.text.clone()))
+            .collect()
+    };
+    let raw = to_pairs(&out.raw_candidates);
+    let candidates = to_pairs(&out.candidates);
+    let final_spans = to_pairs(&out.final_spans);
     let protected: Vec<(u32, u32, String)> = out
         .protected
         .iter()
         .map(|p| {
             let s = p.start as usize;
             let e = (p.end as usize).min(chars.len());
-            let text: String = chars.get(s..e).unwrap_or(&[]).iter().map(|c| c.orig).collect();
+            let text: String = chars
+                .get(s..e)
+                .unwrap_or(&[])
+                .iter()
+                .map(|c| c.orig)
+                .collect();
             (p.start, p.end, text)
         })
         .collect();
@@ -276,37 +313,53 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
         .iter()
         .map(|p| reason_name(p.reason).to_string())
         .collect();
+    let rejects: Vec<String> = out
+        .rejects
+        .iter()
+        .map(|r| {
+            format!(
+                "[{}..{}]{} {}",
+                r.start,
+                r.end,
+                reject_reason_name(r.reason),
+                r.detail.clone().unwrap_or_default()
+            )
+        })
+        .collect();
     LineRec {
         no,
         score: out.detail.score,
         suspect: out.suspect,
+        raw,
         candidates,
+        final_spans,
         protected,
         gate1,
+        rejects,
     }
 }
 
 /// 打印单行信号。
 fn print_line(rec: &LineRec) {
-    let cand: String = rec
-        .candidates
-        .iter()
-        .map(|(s, e, t)| format!("[{s}..{e}]{t:?}"))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let prot: String = rec
-        .protected
-        .iter()
-        .map(|(s, e, t)| format!("[{s}..{e}]{t:?}"))
-        .collect::<Vec<_>>()
-        .join(" ");
+    let fmt = |v: &[(u32, u32, String)]| -> String {
+        if v.is_empty() {
+            "-".into()
+        } else {
+            v.iter()
+                .map(|(s, e, t)| format!("[{s}..{e}]{t:?}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+    };
     println!(
-        "L{:<6} score={:>6.2} suspect={} cand={} protected={}",
+        "L{:<6} score={:>6.2} suspect={} raw={} cand={} final={} protected={}",
         rec.no,
         rec.score,
         if rec.suspect { "Y" } else { "n" },
-        if cand.is_empty() { "-".into() } else { cand },
-        if prot.is_empty() { "-".into() } else { prot },
+        fmt(&rec.raw),
+        fmt(&rec.candidates),
+        fmt(&rec.final_spans),
+        fmt(&rec.protected),
     );
 }
 
@@ -349,16 +402,41 @@ fn reason_name(r: ProtectReason) -> &'static str {
     }
 }
 
+/// `RejectReason` → 稳定名称。
+fn reject_reason_name(r: wm_core::trace::RejectReason) -> &'static str {
+    use wm_core::trace::RejectReason as RR;
+    match r {
+        RR::LowStrong => "LowStrong",
+        RR::TooShort => "TooShort",
+        RR::Vetoed => "Vetoed",
+        RR::Protected => "Protected",
+        RR::DeadRegion => "DeadRegion",
+        RR::NoAnchor => "NoAnchor",
+        RR::NonWatermark => "NonWatermark",
+        RR::Cohesion => "Cohesion",
+        RR::Island => "Island",
+        RR::Regrow => "Regrow",
+        RR::Limit => "Limit",
+    }
+}
+
 /// 手写 JSON 序列化（零依赖）。
 fn to_json(book: &str, summary: &Summary, recs: &[LineRec], ns_per_char: f64) -> String {
     let mut out = String::new();
-    let _ = write!(out, "{{\n");
-    let _ = write!(out, "  \"file\": {},\n", jstr(book));
-    let _ = write!(out, "  \"total_lines\": {},\n", summary.total_lines);
-    let _ = write!(out, "  \"suspect_lines\": {},\n", summary.suspect_lines);
-    let _ = write!(out, "  \"candidate_count\": {},\n", summary.candidate_count);
-    let _ = write!(out, "  \"protected_count\": {},\n", summary.protected_count);
-    let _ = write!(out, "  \"ns_per_char\": {:.4},\n", ns_per_char);
+    let _ = writeln!(out, "{{");
+    let _ = writeln!(out, "  \"file\": {},", jstr(book));
+    let _ = writeln!(out, "  \"total_lines\": {},", summary.total_lines);
+    let _ = writeln!(out, "  \"suspect_lines\": {},", summary.suspect_lines);
+    let _ = writeln!(
+        out,
+        "  \"raw_candidate_count\": {},",
+        summary.raw_candidate_count
+    );
+    let _ = writeln!(out, "  \"candidate_count\": {},", summary.candidate_count);
+    let _ = writeln!(out, "  \"final_span_count\": {},", summary.final_span_count);
+    let _ = writeln!(out, "  \"protected_count\": {},", summary.protected_count);
+    let _ = writeln!(out, "  \"reject_count\": {},", summary.reject_count);
+    let _ = writeln!(out, "  \"ns_per_char\": {:.4},", ns_per_char);
     let _ = write!(out, "  \"gate1_counts\": {{");
     for (idx, (k, v)) in summary.gate1_counts.iter().enumerate() {
         if idx > 0 {
@@ -366,26 +444,24 @@ fn to_json(book: &str, summary: &Summary, recs: &[LineRec], ns_per_char: f64) ->
         }
         let _ = write!(out, "{}: {}", jstr(k), v);
     }
-    let _ = write!(out, "}},\n");
-    let _ = write!(out, "  \"lines\": [\n");
+    let _ = writeln!(out, "}},");
+    let _ = writeln!(out, "  \"lines\": [");
     for (idx, r) in recs.iter().enumerate() {
         let _ = write!(
             out,
-            "    {{\"line\": {}, \"score\": {:.4}, \"suspect\": {}, \"candidates\": [",
+            "    {{\"line\": {}, \"score\": {:.4}, \"suspect\": {}",
             r.no, r.score, r.suspect
         );
-        for (j, (s, e, t)) in r.candidates.iter().enumerate() {
+        write_spans(&mut out, "raw_candidates", &r.raw);
+        write_spans(&mut out, "candidates", &r.candidates);
+        write_spans(&mut out, "final_spans", &r.final_spans);
+        write_spans(&mut out, "protected", &r.protected);
+        let _ = write!(out, ", \"rejects\": [");
+        for (j, jr) in r.rejects.iter().enumerate() {
             if j > 0 {
                 let _ = write!(out, ", ");
             }
-            let _ = write!(out, "{{\"start\": {s}, \"end\": {e}, \"text\": {}}}", jstr(t));
-        }
-        let _ = write!(out, "], \"protected\": [");
-        for (j, (s, e, t)) in r.protected.iter().enumerate() {
-            if j > 0 {
-                let _ = write!(out, ", ");
-            }
-            let _ = write!(out, "{{\"start\": {s}, \"end\": {e}, \"text\": {}}}", jstr(t));
+            let _ = write!(out, "{}", jstr(jr));
         }
         let _ = write!(out, "], \"gate1\": [");
         for (j, g) in r.gate1.iter().enumerate() {
@@ -398,10 +474,26 @@ fn to_json(book: &str, summary: &Summary, recs: &[LineRec], ns_per_char: f64) ->
         if idx + 1 < recs.len() {
             let _ = write!(out, ",");
         }
-        let _ = write!(out, "\n");
+        let _ = writeln!(out);
     }
     let _ = write!(out, "  ]\n}}\n");
     out
+}
+
+/// 写一个 span 数组字段 `, "<key>": [ ... ]`。
+fn write_spans(out: &mut String, key: &str, v: &[(u32, u32, String)]) {
+    let _ = write!(out, ", \"{key}\": [");
+    for (j, (s, e, t)) in v.iter().enumerate() {
+        if j > 0 {
+            let _ = write!(out, ", ");
+        }
+        let _ = write!(
+            out,
+            "{{\"start\": {s}, \"end\": {e}, \"text\": {}}}",
+            jstr(t)
+        );
+    }
+    let _ = write!(out, "]");
 }
 
 /// JSON 字符串字面量转义。

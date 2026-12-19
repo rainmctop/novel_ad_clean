@@ -128,6 +128,21 @@ pub struct WhiteList {
     pub entries: HashSet<String>,
 }
 
+impl WhiteList {
+    /// 从纯文本解析：整行即为一个条目，跳过空白行与 `#` 注释行。
+    pub fn parse_txt(s: &str) -> Self {
+        let mut entries = HashSet::new();
+        for line in s.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            entries.insert(line.to_string());
+        }
+        Self { entries }
+    }
+}
+
 /// 全部资产聚合。
 #[derive(Clone, Debug, Default)]
 pub struct Assets {

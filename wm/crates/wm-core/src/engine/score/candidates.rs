@@ -10,12 +10,15 @@ use crate::engine::score::contrib::{
 };
 
 /// `eff_len`：连续空白折叠为 1 后的长度（照抄 ad_scan `re.sub(r"\s+", " ", s)` 的长度）。
+///
+/// 注：枚举热路径改为**增量维护**，此函数仅保留供测试/诊断。
+#[cfg(test)]
 #[inline]
 fn eff_len(chars: &[Sch], start: usize, end: usize) -> usize {
     let mut len = 0usize;
     let mut prev_ws = false;
-    for i in start..end {
-        let ws = chars[i].orig.is_whitespace();
+    for sch in &chars[start..end] {
+        let ws = sch.orig.is_whitespace();
         if ws {
             if !prev_ws {
                 len += 1;
@@ -26,6 +29,40 @@ fn eff_len(chars: &[Sch], start: usize, end: usize) -> usize {
         prev_ws = ws;
     }
     len
+}
+
+/// 计算 `(ad_flags, edge_flags)`（照抄 ad_scan `find_ad_spans` 的判定链）。
+///
+/// 判定链**严格按序**：
+/// 1 `is_strong(c) || i∈region` → ad=true, edge=true
+/// 2 `is_normal_cjk(c)` → edge=false（普通汉字不作边缘锚点）
+/// 3 `c ∈ EDGE_PUNCT` → edge=true
+/// 4 `c ∈ ZERO_WIDTH || category(c)=="Cf"` → edge=true
+/// 5 `c.is_ascii_digit() || is_foreign_alpha(c)` → edge=true
+/// 6 `c.is_ascii_alphabetic()` → edge=true
+/// 7 else → edge=false
+pub(crate) fn edge_ad_flags(chars: &[Sch], region_mask: &[bool]) -> (Vec<bool>, Vec<bool>) {
+    let n = chars.len();
+    let mut ad_flags = vec![false; n];
+    let mut edge_flags = vec![false; n];
+    for i in 0..n {
+        let sch = &chars[i];
+        if is_strong(sch) || *region_mask.get(i).unwrap_or(&false) {
+            ad_flags[i] = true;
+            edge_flags[i] = true;
+        } else if is_normal_cjk(sch) {
+            // edge_flags stays false
+        } else if is_edge_punct(sch.orig)
+            || sch.cls.contains(Class::INVISIBLE)
+            || sch.orig.is_ascii_digit()
+            || is_foreign_alpha(sch)
+            || sch.orig.is_ascii_alphabetic()
+        {
+            // 步骤 3/4/5/6：边缘标点、隐形、数字/外文、ASCII 字母 → 边缘锚点。
+            edge_flags[i] = true;
+        }
+    }
+    (ad_flags, edge_flags)
 }
 
 /// 枚举候选区间（码点下标）。
@@ -43,32 +80,16 @@ pub fn enumerate_candidates(
     }
 
     // ---- 构建 ad_flags / edge_flags ----
-    let mut ad_flags = vec![false; n];
-    let mut edge_flags = vec![false; n];
-    for i in 0..n {
-        let sch = &chars[i];
-        if is_strong(sch) || *region_mask.get(i).unwrap_or(&false) {
-            ad_flags[i] = true;
-            edge_flags[i] = true;
-        } else if is_normal_cjk(sch) {
-            // edge_flags stays false
-        } else if is_edge_punct(sch.orig) {
-            edge_flags[i] = true;
-        } else if sch.cls.contains(Class::INVISIBLE) {
-            edge_flags[i] = true;
-        } else if sch.orig.is_ascii_digit() || is_foreign_alpha(sch) {
-            edge_flags[i] = true;
-        } else if sch.orig.is_ascii_alphabetic() {
-            edge_flags[i] = true;
-        }
-    }
+    let (ad_flags, edge_flags) = edge_ad_flags(chars, region_mask);
 
     // ---- 前缀和 ----
     let mut ad_prefix = vec![0u32; n + 1];
     let mut foreign_prefix = vec![0u32; n + 1];
+    let mut region_prefix = vec![0u32; n + 1];
     for i in 0..n {
         ad_prefix[i + 1] = ad_prefix[i] + u32::from(ad_flags[i]);
         foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
+        region_prefix[i + 1] = region_prefix[i] + u32::from(region_mask[i]);
     }
 
     // ---- 枚举 ----
@@ -79,7 +100,7 @@ pub fn enumerate_candidates(
     let plain_ratio_x10 = (cfg.plain_min_ratio * 10.0) as u32;
 
     // (start, end, ws, wl)
-    let mut cands: Vec<(usize, usize, u32, usize)> = Vec::new();
+    let mut cands: Vec<(usize, usize, u32, usize)> = Vec::with_capacity(n);
 
     for s in 0..n {
         if !edge_flags[s] {
@@ -87,11 +108,20 @@ pub fn enumerate_candidates(
         }
         let mut weak_run = 0u32;
         let end_bound = n.min(s + span_max);
+        // 增量维护 `eff_len(s, e)`（连续空白折叠为 1），避免内层 O(window) 重算。
+        let mut wl = 0usize;
+        let mut prev_ws = false;
         for e in (s + 1)..=end_bound {
             let sch = &chars[e - 1];
             if is_cutoff(sch) {
                 break;
             }
+            let ws_char = sch.orig.is_whitespace();
+            if !ws_char || !prev_ws {
+                wl += 1;
+            }
+            prev_ws = ws_char;
+
             let is_weak = is_normal_cjk(sch) || is_cjk_text_punct(sch.orig);
             if is_weak {
                 weak_run += 1;
@@ -109,12 +139,11 @@ pub fn enumerate_candidates(
                 continue;
             }
 
-            let wl = eff_len(chars, s, e);
             if wl > global_max_len {
                 break;
             }
 
-            let has_regex = regions.iter().any(|&(rs, re)| s < re && e > rs);
+            let has_regex = region_prefix[e] - region_prefix[s] > 0;
             let foreign_cnt = foreign_prefix[e] - foreign_prefix[s];
             let ws = ad_prefix[e] - ad_prefix[s];
 
@@ -154,20 +183,22 @@ pub fn enumerate_candidates(
 
     // ---- 排序：ws 降序 → ws²/wl 降序 → 起点升序 ----
     cands.sort_by(|a, b| {
-        b.2.cmp(&a.2).then_with(|| {
-            // ws²/wl 降序（避免浮点：交叉乘法 a²*b_wl vs b²*a_wl）
-            let a_sq_wl = if a.3 > 0 {
-                (a.2 as u64 * a.2 as u64) / a.3 as u64
-            } else {
-                0
-            };
-            let b_sq_wl = if b.3 > 0 {
-                (b.2 as u64 * b.2 as u64) / b.3 as u64
-            } else {
-                0
-            };
-            b_sq_wl.cmp(&a_sq_wl)
-        }).then_with(|| a.0.cmp(&b.0))
+        b.2.cmp(&a.2)
+            .then_with(|| {
+                // ws²/wl 降序（避免浮点：交叉乘法 a²*b_wl vs b²*a_wl）
+                let a_sq_wl = if a.3 > 0 {
+                    (a.2 as u64 * a.2 as u64) / a.3 as u64
+                } else {
+                    0
+                };
+                let b_sq_wl = if b.3 > 0 {
+                    (b.2 as u64 * b.2 as u64) / b.3 as u64
+                } else {
+                    0
+                };
+                b_sq_wl.cmp(&a_sq_wl)
+            })
+            .then_with(|| a.0.cmp(&b.0))
     });
 
     // ---- 贪心不重叠 ----
@@ -216,5 +247,18 @@ mod tests {
         let mask = vec![false; sh.chars.len()];
         let cands = enumerate_candidates(&sh.chars, &[], &mask, &ScoreConfig::default());
         assert!(!cands.is_empty(), "密集同音水印应产出候选");
+    }
+
+    /// H2：`、`(U+3001) 与 `”`(U+201D) 不在 `EDGE_PUNCT`（不作边缘锚点），`,` 在。
+    #[test]
+    fn h2_edge_flags_punct_partition() {
+        let t = tables();
+        let text = "\u{3001}\u{201d},"; // 、(U+3001) ”(U+201D) ASCII逗号
+        let sh = Shadow::build(text, &t);
+        let mask = vec![false; sh.chars.len()];
+        let (_ad, edge) = edge_ad_flags(&sh.chars, &mask);
+        assert!(!edge[0], "、 不应为边缘锚点");
+        assert!(!edge[1], "” 不应为边缘锚点");
+        assert!(edge[2], ", 应为边缘锚点");
     }
 }

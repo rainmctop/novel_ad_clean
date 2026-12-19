@@ -9,9 +9,10 @@ use wm_core::corpus::Corpus;
 use wm_core::engine::score::ScoreEngine;
 use wm_core::engine::LineCtx;
 
-/// 扫描结果：候选数、嫌疑行数。
+/// 扫描结果：候选数、最终片段数、嫌疑行数。
 struct Scan {
     candidates: usize,
+    final_spans: usize,
     suspects: usize,
 }
 
@@ -23,6 +24,7 @@ fn scan(text: &str) -> Scan {
     let engine = ScoreEngine::default();
     let lines = &corpus.lines;
     let mut candidates = 0usize;
+    let mut final_spans = 0usize;
     let mut suspects = 0usize;
     for l in 0..lines.len() {
         let s = lines.starts[l] as usize;
@@ -44,12 +46,14 @@ fn scan(text: &str) -> Scan {
         };
         let out = engine.score_line(&ctx);
         candidates += out.candidates.len();
+        final_spans += out.final_spans.len();
         if out.suspect {
             suspects += 1;
         }
     }
     Scan {
         candidates,
+        final_spans,
         suspects,
     }
 }
@@ -62,7 +66,11 @@ fn fixture(name: &str) -> String {
 #[test]
 fn clean_sample_zero_candidates() {
     let r = scan(&fixture("clean_sample.txt"));
-    assert_eq!(r.candidates, 0, "干净正文候选必须为 0（一票否决）");
+    assert_eq!(r.candidates, 0, "干净正文候选必须为 0");
+    assert_eq!(
+        r.final_spans, 0,
+        "干净正文 final_spans 必须为 0（一票否决）"
+    );
 }
 
 #[test]
@@ -77,24 +85,25 @@ fn fp_fixtures_zero_candidates() {
         "fp_emoticon.txt",
     ] {
         let r = scan(&fixture(name));
-        assert_eq!(r.candidates, 0, "FP fixture {name} 候选必须为 0");
+        assert_eq!(r.final_spans, 0, "FP fixture {name} final_spans 必须为 0");
     }
 }
 
 #[test]
 fn wm_anchor_positive() {
-    // 品牌锚点片段：应有候选（召回正例 sanity）。
+    // 品牌裸锚点片段：应被识别为候选（Tier::C 人工队列）。
+    // 注意：裸锚点无数字流，§2.3 加固闸门按设计将其挡在 final_spans 外。
     let r = scan(&fixture("wm_anchor.txt"));
-    assert!(r.candidates > 0, "水印锚点片段应产出候选");
+    assert!(r.candidates > 0, "水印裸锚点片段应产出候选");
 }
 
 #[test]
 fn wm_dense_positive() {
-    // 密集注入片段：至少有嫌疑行或候选。
+    // 密集注入片段：至少有嫌疑行或最终片段。
     let r = scan(&fixture("wm_dense.txt"));
     assert!(
-        r.candidates > 0 || r.suspects > 0,
-        "密集水印片段应有嫌疑行或候选"
+        r.final_spans > 0 || r.suspects > 0,
+        "密集水印片段应有嫌疑行或 final_spans"
     );
 }
 
@@ -102,5 +111,5 @@ fn wm_dense_positive() {
 fn empty_line_no_panic() {
     // 结尾空行（n=0）不得 panic（回归：0..=sat_sub 越界）。
     let r = scan("少年远行。\n\n");
-    assert_eq!(r.candidates, 0);
+    assert_eq!(r.final_spans, 0);
 }

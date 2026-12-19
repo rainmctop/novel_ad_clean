@@ -4,7 +4,7 @@
 //! Python 训练侧与 Rust 推理侧共用**冻结表**（见 `tools/build_assets.py`）。
 
 use wm_core::assets::{
-    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable,
+    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable, WhiteList,
 };
 use wm_core::error::Error;
 
@@ -37,13 +37,14 @@ pub fn load_assets() -> wm_core::Result<Assets> {
     let cutoff = CutoffSet::parse_txt(str_of(CUTOFF)?);
     let homo = HomoTable::parse_tsv(str_of(HOMO)?)?;
     let fold = FoldTable::parse_tsv(str_of(FOLD)?)?;
+    let whitelist = WhiteList::parse_txt(str_of(WHITELIST)?);
     Ok(Assets {
         fingerprint: Fingerprint::default(),
         cutoff,
         phrases: Default::default(),
         homo,
         fold,
-        whitelist: Default::default(),
+        whitelist,
     })
 }
 
