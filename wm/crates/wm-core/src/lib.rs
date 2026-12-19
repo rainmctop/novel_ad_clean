@@ -1,3 +1,5 @@
+#![allow(dead_code)] // TODO(P5): remove
+
 //! # wm-core
 //!
 //! 小说 TXT 混淆水印清除系统的核心库。设计铁律：

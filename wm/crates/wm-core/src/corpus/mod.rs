@@ -7,7 +7,7 @@ pub mod line;
 pub mod shadow;
 
 pub use bmp::BmpTables;
-pub use detect::{detect, decode, Encoding};
+pub use detect::{decode, detect, Encoding};
 pub use line::LineIndex;
 pub use shadow::{Class, Dig, Sch, Shadow, Sys};
 

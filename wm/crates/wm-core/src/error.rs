@@ -31,7 +31,10 @@ impl fmt::Display for Error {
             }
             Error::Asset(m) => write!(f, "asset error: {m}"),
             Error::FingerprintMismatch { expected, actual } => {
-                write!(f, "fingerprint mismatch: expected={expected} actual={actual}")
+                write!(
+                    f,
+                    "fingerprint mismatch: expected={expected} actual={actual}"
+                )
             }
             Error::Config(m) => write!(f, "config error: {m}"),
             Error::Io(m) => write!(f, "io error: {m}"),

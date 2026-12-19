@@ -1,4 +1,10 @@
 //! 影子字符模型：[`Sch`] 为全书**一次构建**、所有引擎复用的中间表示。
+//!
+//! 构建铁律：**不删除任何字符**。零宽/隐形字符仅打 [`Class::INVISIBLE`] 标志，
+//! 删除留给后续区间收集；`Sch.byte` 是**原文字节偏移**（增补平面必须正确）。
+
+use crate::corpus::bmp::BmpTables;
+use crate::corpus::line::LineIndex;
 
 /// `Class` 位标志。以 `u32` 位域实现（核心零依赖，不引入 bitflags）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -9,7 +15,7 @@ impl Class {
     pub const NONE: Class = Class(0);
     /// 核心水印字符（编码数字/异体字母等强信号）。
     pub const CORE: Class = Class(1 << 0);
-    /// 增补字符（强信号）。
+    /// 补充强字符（补充强信号字，非 BMP 兜底）。
     pub const SUPP: Class = Class(1 << 1);
     /// 截断字（候选枚举遇之立即 break）。
     pub const CUTOFF: Class = Class(1 << 2);
@@ -27,6 +33,18 @@ impl Class {
     pub const BRAND: Class = Class(1 << 8);
     /// 硬标点（括号/引号等，参与对称闭合判定）。
     pub const HARD_PUNCT: Class = Class(1 << 9);
+    /// 零宽/隐形字符（仅标记，不删除）。
+    pub const INVISIBLE: Class = Class(1 << 10);
+    /// 标准汉字数词（〇零一二三…）。
+    pub const HAN_STD: Class = Class(1 << 11);
+    /// 异体数词（壹贰叁…）。
+    pub const HAN_VAR: Class = Class(1 << 12);
+    /// 常用同音字（st=1，**不可作边界锚点**）。
+    pub const HAN_COMMON: Class = Class(1 << 13);
+    /// 罗马数字（需词边界）。
+    pub const ROMAN: Class = Class(1 << 14);
+    /// 拼音（jiu/liu…，需词边界）。
+    pub const PINYIN: Class = Class(1 << 15);
 
     #[inline]
     pub const fn bits(self) -> u32 {
@@ -120,21 +138,123 @@ pub struct Sch {
     pub digit: Option<Dig>,
 }
 
-/// 全书影子串 + 行边界（BE 建议：`include` 于一次遍历产出）。
+/// 全书影子串 + 行索引（单遍构建：脚步子串与行签名同步产出）。
 pub struct Shadow {
     /// 全文字符影子（码点序）。
     pub chars: Vec<Sch>,
-    /// 每行起始码点下标（含末尾哨兵 = 总长）。
-    pub line_starts: Vec<u32>,
+    /// 行索引与行签名。
+    pub lines: LineIndex,
 }
 
 impl Shadow {
-    /// 构建影子串（**全书仅一次**）。需 BMP 查表 + 截断字表。
-    pub fn build(
-        _text: &str,
-        _tables: &crate::corpus::bmp::BmpTables,
-        _cutoffs: &std::collections::HashSet<char>,
-    ) -> Self {
-        todo!("P1: 单遍遍历产出 Sch（含折叠/分类/数字），并同步累积 line_starts")
+    /// 构建影子串（**全书仅一次**）。截断字已随 `tables` 构建入表，无需单独传入。
+    pub fn build(text: &str, tables: &BmpTables) -> Self {
+        let mut chars: Vec<Sch> = Vec::with_capacity(text.chars().count());
+        for (byte, ch) in text.char_indices() {
+            chars.push(Sch {
+                orig: ch,
+                folded: tables.fold(ch),
+                byte: byte as u32,
+                cls: tables.cls(ch),
+                digit: tables.digit(ch),
+            });
+        }
+        let lines = LineIndex::from_chars(text, &chars);
+        Shadow { chars, lines }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::corpus::bmp::testdata::tables;
+    use crate::index::Index;
+
+    /// 混合文本：增补平面字符（𝝇 U+1D747 / 𐌍 U+1030D）字节偏移必须正确。
+    #[test]
+    fn mixed_text_byte_offsets() {
+        let text = "a𝝇中𐌍b";
+        let sh = Shadow::build(text, &tables());
+        assert_eq!(sh.chars.len(), text.chars().count());
+        for (sch, (byte, ch)) in sh.chars.iter().zip(text.char_indices()) {
+            assert_eq!(sch.orig, ch);
+            assert_eq!(sch.byte as usize, byte, "字符 {ch:?} 字节偏移不符");
+        }
+    }
+
+    #[test]
+    fn four_way_index_roundtrip() {
+        let text = "a𝝇中𐌍b😀"; // 含增补平面（𝝇/𐌍/😀）
+        let n = Index::cp_len(text);
+        for cp in 0..n {
+            let byte = Index::cp_to_byte(text, cp).unwrap();
+            assert_eq!(Index::byte_to_cp(text, byte), Some(cp));
+            let u16off = Index::cp_to_utf16(text, cp).unwrap();
+            assert_eq!(Index::utf16_to_cp(text, u16off), Some(cp));
+        }
+    }
+
+    #[test]
+    fn zero_width_marked_not_removed() {
+        let text = "中\u{200b}文";
+        let sh = Shadow::build(text, &tables());
+        assert_eq!(sh.chars.len(), 3, "零宽字符不得被删除");
+        assert!(sh.chars[1].cls.contains(Class::INVISIBLE));
+    }
+
+    #[test]
+    fn line_starts_and_signatures() {
+        let text = "a\nb\nc";
+        let sh = Shadow::build(text, &tables());
+        assert_eq!(sh.lines.len(), 3);
+        assert_eq!(sh.lines.starts.len(), 4); // 3 行 + 末尾哨兵
+        assert_eq!(sh.lines.sigs.len(), 3);
+        // sig[i] == 该行所有 cls 的 OR
+        let or_of = |c: char| tables().cls(c);
+        assert_eq!(sh.lines.sigs[0], or_of('a'));
+    }
+
+    #[test]
+    fn sig_is_or_of_line() {
+        let text = "aΣb\n月";
+        let sh = Shadow::build(text, &tables());
+        let expect0 = tables().cls('a') | tables().cls('Σ') | tables().cls('b');
+        assert_eq!(sh.lines.sigs[0], expect0);
+    }
+
+    #[test]
+    fn boundary_no_panic() {
+        let t = tables();
+        for text in ["", "\n", "a", "中", "\n\n\n", "𐌍"] {
+            let sh = Shadow::build(text, &t);
+            if text.is_empty() {
+                assert_eq!(sh.lines.len(), 0);
+            } else {
+                // starts 含哨兵 → lines.len() + 1
+                assert_eq!(sh.lines.starts.len(), sh.lines.len() + 1);
+            }
+        }
+    }
+
+    /// 性能冒烟（不进 CI 门禁）：1MB 文本 `Shadow::build` 计时。
+    #[test]
+    #[ignore = "性能冒烟：手动运行 cargo test -- --ignored"]
+    fn perf_smoke_1mb() {
+        use std::time::Instant;
+        let unit = "在一个遥远的魔法大陆上，少年林夜独自踏上了寻找身世之谜的旅途。";
+        let mut text = String::with_capacity(1 << 20);
+        while text.len() < (1 << 20) {
+            text.push_str(unit);
+        }
+        let t = tables();
+        let t0 = Instant::now();
+        let sh = Shadow::build(&text, &t);
+        let dt = t0.elapsed();
+        eprintln!(
+            "1MB Shadow::build: {:?} (chars={}, lines={})",
+            dt,
+            sh.chars.len(),
+            sh.lines.len()
+        );
     }
 }

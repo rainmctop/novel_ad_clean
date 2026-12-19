@@ -40,7 +40,8 @@ pub trait Dimension {
 
 /// 仲裁器契约。
 pub trait Arbiter {
-    fn judge(&mut self, span: Span, ev: &Evidence, profile: &Profile) -> Verdict;
+    fn judge(&mut self, ctx: &LineCtx<'_>, span: Span, ev: &Evidence, profile: &Profile)
+        -> Verdict;
 }
 
 /// 默认仲裁器：组合六维，按 [`crate::config::ArbiterConfig`] 调权。
@@ -49,7 +50,13 @@ pub struct ArbiterImpl {
 }
 
 impl Arbiter for ArbiterImpl {
-    fn judge(&mut self, _span: Span, _ev: &Evidence, _profile: &Profile) -> Verdict {
+    fn judge(
+        &mut self,
+        _ctx: &LineCtx<'_>,
+        _span: Span,
+        _ev: &Evidence,
+        _profile: &Profile,
+    ) -> Verdict {
         todo!("P4: 六维评分 + 元规则 + 冲突裁决 + 分级")
     }
 }
