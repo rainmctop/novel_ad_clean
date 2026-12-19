@@ -1,0 +1,15 @@
+[package]
+name = "wm-assets"
+description = "内置资产（cutoff/phrases/homo/fold/whitelist）+ 指纹。被核心经 AssetProvider 消费。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_assets"
+path = "src/lib.rs"
+
+[dependencies]
+wm-core.workspace = true

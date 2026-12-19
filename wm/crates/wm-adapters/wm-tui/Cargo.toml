@@ -1,0 +1,20 @@
+[package]
+name = "wm-tui"
+description = "终端交互宿主（预留 ratatui）：列表/预览/逐条决策/撤销栈。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "wm_tui"
+path = "src/lib.rs"
+
+[features]
+default = []
+ratatui = ["dep:ratatui"]
+
+[dependencies]
+wm-core.workspace = true
+ratatui = { version = "0.28", optional = true }

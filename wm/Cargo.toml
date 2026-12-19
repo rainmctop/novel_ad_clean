@@ -1,0 +1,33 @@
+# 小说 TXT 混淆水印清除系统 —— Cargo Workspace
+# 分层：L0 语料 / L1 画像 / L2 路由 / L3 引擎 / L4 仲裁 / L5 产出 / L6 适配 / L7 自动化
+# 依赖方向：适配层(L6) → 自动化(L7) → 核心(wm-core)。核心零外部依赖，UI/IO 无关。
+[workspace]
+resolver = "2"
+members = [
+    "crates/wm-core",
+    "crates/wm-assets",
+    "crates/wm-adapters/wm-cli",
+    "crates/wm-adapters/wm-tui",
+    "crates/wm-adapters/wm-wasm",
+    "crates/wm-adapters/wm-ffi",
+    "crates/wm-automation",
+    "crates/wm-testkit",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.74"
+license = "MIT OR Apache-2.0"
+authors = ["wm team"]
+
+[workspace.dependencies]
+wm-core = { path = "crates/wm-core", version = "0.0.1", default-features = false }
+wm-assets = { path = "crates/wm-assets", version = "0.0.1" }
+wm-testkit = { path = "crates/wm-testkit", version = "0.0.1" }
+
+# 释放：单线程 native ≤100ms / 峰值内存 ≤ 文本 3×
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
