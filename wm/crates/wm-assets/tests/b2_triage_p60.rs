@@ -125,9 +125,22 @@ fn best_wl(digits: &str, wl: &HashSet<String>) -> (String, WlKind) {
 }
 
 fn char_cat(c: char, tables: &BmpTables) -> &'static str {
+    use wm_core::engine::score::families::{
+        LIAO_CHARS, LING_CHARS, MENG_CHARS, QUN_CHARS, YUE_CHAR, YUE_CHARS,
+    };
+    // P6 S2：品牌锚字（群/聊/灵/梦/月/漪…）本身是水印用字，不能算「散文岛」。
+    let anchor = QUN_CHARS.contains(&c)
+        || LIAO_CHARS.contains(&c)
+        || LING_CHARS.contains(&c)
+        || MENG_CHARS.contains(&c)
+        || c == YUE_CHAR
+        || YUE_CHARS.contains(&c)
+        || "漪怡仪椅已乙以衣依亿医首发発裠帬羣逡陾亻".contains(c);
     let cls = tables.cls(c);
     if cls.contains(Class::CORE) || cls.contains(Class::SUPP) {
         "CORE/SUPP"
+    } else if anchor {
+        "ANCHOR"
     } else if (0x4E00..=0x9FFF).contains(&(c as u32)) {
         "normalCJK"
     } else if c.is_ascii() {
