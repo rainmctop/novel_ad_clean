@@ -205,6 +205,14 @@ impl BmpTables {
             if supp_set.chars.contains(&c) {
                 cls |= Class::SUPP;
             }
+            // ---- T1 专用数字（苏州码）：只补解码空位 ----
+            if packed == DIGIT_NONE {
+                if let Some(&(v, st)) = supp_set.digits.get(&c) {
+                    if v <= 9 {
+                        packed = pack_digit(v, st.min(3));
+                    }
+                }
+            }
 
             // ---- 编码数字兜底（`NUM_RANGES` 内未列入 `DIGIT_HOMO` 的数字形，如 `⒐`）----
             if packed == DIGIT_NONE {

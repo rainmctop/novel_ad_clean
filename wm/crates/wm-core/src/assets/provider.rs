@@ -39,9 +39,35 @@ impl CutoffSet {
 pub struct SuppSet {
     /// 补充强字集合。
     pub chars: HashSet<char>,
+    /// T1 专用数字（苏州码）：只补解码，不改 Class/计分。
+    pub digits: std::collections::HashMap<char, (u8, u8)>,
 }
 
 impl SuppSet {
+    /// 解析 T1 数字表：`字符<TAB>值<TAB>系统`。
+    pub fn parse_digit_tsv(s: &str) -> Result<std::collections::HashMap<char, (u8, u8)>> {
+        let mut map = std::collections::HashMap::new();
+        for (lineno, line) in s.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() != 3 {
+                return Err(Error::Asset(format!(
+                    "digit_t1.tsv:{}: expected 3 fields, got {}",
+                    lineno + 1,
+                    parts.len()
+                )));
+            }
+            let ch = parts[0].chars().next().unwrap_or('\0');
+            let v: u8 = parts[1].trim().parse().unwrap_or(0);
+            let st: u8 = parts[2].trim().parse().unwrap_or(3);
+            map.insert(ch, (v, st));
+        }
+        Ok(map)
+    }
+
     /// 从 TSV 解析：`字<TAB>强度`。跳过空白行与 `#` 注释行；强度列当前不参与判定。
     pub fn parse_tsv(s: &str) -> Result<Self> {
         let mut chars = HashSet::new();
@@ -63,7 +89,10 @@ impl SuppSet {
             })?;
             chars.insert(ch);
         }
-        Ok(Self { chars })
+        Ok(Self {
+            chars,
+            digits: std::collections::HashMap::new(),
+        })
     }
 }
 
