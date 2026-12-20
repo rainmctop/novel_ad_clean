@@ -4,8 +4,9 @@
 //! 两规则，外加 `find_ad_spans` 的「后处理 1」强字复核。
 //! **不做** P1L/P1R/P2/P3/P4 词组切割、边界扩展、尾吸收 —— 那些属 P3。
 //!
-//! 复核通过后再过 §2.3 加固闸门：满足 A（白名单群号）或 B（digit_len≥5 且 exotic≥2 且
-//! (brand_anchor 或 cjk_homophone≥3)）方进 `final_spans`；否则降为 [`Tier::C`] 人工队列。
+//! 复核通过后再过 §2.3 加固闸门：满足 A（白名单群号）、B（digit_len≥5 且 exotic≥2 且
+//! (brand_anchor 或 cjk_homophone≥3)）或 C（homo≥4、eff_len≥8、strong_ratio≥0.5）
+//! 方进 `final_spans`；否则降为 [`Tier::C`] 人工队列。
 //!
 //! 目标（硬指标）：干净书 `final_spans` = 0。
 
@@ -47,6 +48,12 @@ pub struct SpanSignals {
     pub brand: bool,
     /// 解码得到的数字串（用于白名单比对）。
     pub digits: String,
+    /// 连续空白折叠为 1 后的有效长度。
+    pub eff_len: u32,
+    /// 区间内强字符数（含 SUPP）。
+    pub strong_count: u32,
+    /// `strong_count / eff_len`。
+    pub strong_ratio: f32,
 }
 
 // ================ A/B 收缩 ================
@@ -118,78 +125,80 @@ pub fn review_spans(
     if spans.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    // ad_prefix：is_strong || region 覆盖；foreign_prefix：外文字母。
-    let mut ad_prefix = vec![0u32; n + 1];
-    let mut foreign_prefix = vec![0u32; n + 1];
-    for i in 0..n {
-        ad_prefix[i + 1] =
-            ad_prefix[i] + u32::from(is_strong(&chars[i]) || *region_mask.get(i).unwrap_or(&false));
-        foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
+    // 前缀和缓冲跨行复用（零语义）：避免每行两次 `vec![0u32; n+1]` 堆分配。
+    thread_local! {
+        static PREFIX_SCRATCH: std::cell::RefCell<(Vec<u32>, Vec<u32>)> =
+            const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
     }
+    PREFIX_SCRATCH.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        let (ad_prefix, foreign_prefix) = &mut *guard;
+        ad_prefix.clear();
+        ad_prefix.resize(n + 1, 0);
+        foreign_prefix.clear();
+        foreign_prefix.resize(n + 1, 0);
+        for i in 0..n {
+            ad_prefix[i + 1] = ad_prefix[i]
+                + u32::from(is_strong(&chars[i]) || *region_mask.get(i).unwrap_or(&false));
+            foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
+        }
 
-    let mut kept: Vec<ReviewedSpan> = Vec::with_capacity(spans.len());
-    let mut rejects: Vec<Reject> = Vec::new();
-    for &(s, e) in spans {
-        let (ns, ne) = shrink_ab(chars, s, e, region_mask);
-        let has_regex_in_span = regions.iter().any(|&(rs, re)| ns <= rs && ne >= re);
-        let foreign = foreign_prefix[ne] - foreign_prefix[ns];
-        let special_in_span = has_regex_in_span || foreign >= 3;
-        let ws = ad_prefix[ne] - ad_prefix[ns];
-        let (keep, reason) = if !special_in_span && ws < 3 {
-            (
-                false,
-                Some((
-                    RejectReason::LowStrong,
-                    format!("强字复核: 收缩后仅{ws}个强字(<3)且无正则/外文证据"),
-                )),
-            )
-        } else {
-            let min_keep = if has_regex_in_span { 2 } else { 5 };
-            if ne - ns >= min_keep {
-                (true, None)
-            } else {
+        let mut kept: Vec<ReviewedSpan> = Vec::with_capacity(spans.len());
+        let mut rejects: Vec<Reject> = Vec::new();
+        for &(s, e) in spans {
+            let (ns, ne) = shrink_ab(chars, s, e, region_mask);
+            let has_regex_in_span = regions.iter().any(|&(rs, re)| ns <= rs && ne >= re);
+            let foreign = foreign_prefix[ne] - foreign_prefix[ns];
+            let special_in_span = has_regex_in_span || foreign >= 3;
+            let ws = ad_prefix[ne] - ad_prefix[ns];
+            let (keep, reason) = if !special_in_span && ws < 3 {
                 (
                     false,
                     Some((
-                        RejectReason::TooShort,
-                        format!("长度复核: 收缩后剩余{}字<最少保留{min_keep}", ne - ns),
+                        RejectReason::LowStrong,
+                        format!("强字复核: 收缩后仅{ws}个强字(<3)且无正则/外文证据"),
                     )),
                 )
+            } else {
+                let min_keep = if has_regex_in_span { 2 } else { 5 };
+                if ne - ns >= min_keep {
+                    (true, None)
+                } else {
+                    (
+                        false,
+                        Some((
+                            RejectReason::TooShort,
+                            format!("长度复核: 收缩后剩余{}字<最少保留{min_keep}", ne - ns),
+                        )),
+                    )
+                }
+            };
+            if keep {
+                kept.push(ReviewedSpan {
+                    ns,
+                    ne,
+                    os: s,
+                    oe: e,
+                });
+            } else if rejects.len() < rejects_max {
+                let (rr, detail) = reason.unwrap();
+                let mut rej = Reject::new(s as u32, e as u32, rr);
+                rej.detail = Some(format!("after=[{ns}..{ne}] {detail}"));
+                rejects.push(rej);
             }
-        };
-        if keep {
-            kept.push(ReviewedSpan {
-                ns,
-                ne,
-                os: s,
-                oe: e,
-            });
-        } else if rejects.len() < rejects_max {
-            let (rr, detail) = reason.unwrap();
-            let mut rej = Reject::new(s as u32, e as u32, rr);
-            rej.detail = Some(format!("after=[{ns}..{ne}] {detail}"));
-            rejects.push(rej);
         }
-    }
-    (kept, rejects)
+        (kept, rejects)
+    })
 }
 
 // ================ 闸门分析 ================
 
-/// 是否品牌锚点字符（Brand/Lingmeng/Qunliao 族，或 `Class::BRAND`）。
+/// 是否品牌主锚点字符。
+///
+/// 灵梦/群聊字集的孤立常见字（尤其 `林`）不构成品牌证据；ASCII 品牌词在 token 分支标记。
 #[inline]
 fn is_brand_anchor(sch: &Sch) -> bool {
-    if sch.cls.contains(Class::BRAND) {
-        return true;
-    }
-    let c = sch.orig;
-    c == YUE_CHAR
-        || YUE_CHARS.contains(&c)
-        || YI_CHARS.contains(&c)
-        || LING_CHARS.contains(&c)
-        || MENG_CHARS.contains(&c)
-        || QUN_CHARS.contains(&c)
-        || LIAO_CHARS.contains(&c)
+    sch.cls.contains(Class::BRAND)
 }
 
 /// 拼音 token（值，`None` 表示非数字型拼音如 qun/yue/liao）。
@@ -245,9 +254,58 @@ fn match_lit(chars: &[Sch], i: usize, lit: &str) -> Option<usize> {
     Some(k)
 }
 
+/// 品牌族**成对**判定（Lingmeng / Qunliao / Brand）。
+///
+/// 只认成对出现的品牌字（间隔 ≤5，对应族匹配的 `sep(0..4)`），
+/// 避免散文里的孤立常见字（如 `林`）被当作品牌锚点。
+fn has_brand_pair(chars: &[Sch]) -> bool {
+    let mut ling: Option<usize> = None;
+    let mut qun: Option<usize> = None;
+    let mut yue: Option<usize> = None;
+    for (i, s) in chars.iter().enumerate() {
+        let c = s.orig;
+        if LING_CHARS.contains(&c) {
+            ling = Some(i);
+        }
+        if QUN_CHARS.contains(&c) {
+            qun = Some(i);
+        }
+        if c == YUE_CHAR || YUE_CHARS.contains(&c) {
+            yue = Some(i);
+        }
+        let near = |p: Option<usize>| p.is_some_and(|p| i - p <= 5);
+        if MENG_CHARS.contains(&c) && near(ling) {
+            return true;
+        }
+        if LIAO_CHARS.contains(&c) && near(qun) {
+            return true;
+        }
+        if YI_CHARS.contains(&c) && near(yue) {
+            return true;
+        }
+    }
+    false
+}
+
 /// 分析区间 [s, e) 的闸门信号。
 pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
-    let mut sig = SpanSignals::default();
+    let mut sig = SpanSignals {
+        brand: has_brand_pair(&chars[s..e]),
+        ..Default::default()
+    };
+    let mut prev_ws = false;
+    for sch in &chars[s..e] {
+        let ws = sch.orig.is_whitespace();
+        if !ws || !prev_ws {
+            sig.eff_len += 1;
+        }
+        prev_ws = ws;
+        if is_strong(sch) {
+            sig.strong_count += 1;
+        }
+    }
+    sig.strong_ratio = sig.strong_count as f32 / sig.eff_len.max(1) as f32;
+
     let mut dig = String::new();
     let mut i = s;
     while i < e {
@@ -286,6 +344,9 @@ pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
                     if boundary_ok(chars, i, end) && end <= e {
                         sig.digit_len += 1;
                         sig.exotic += 1; // 拼音字形
+                        if matches!(py, "qun" | "yue" | "liao") {
+                            sig.brand = true;
+                        }
                         if let Some(v) = val {
                             dig.push((b'0' + v) as char);
                         }
@@ -349,6 +410,7 @@ fn cls_nonscii_signal(sch: &Sch) -> bool {
 ///
 /// - A 分支：数字流命中白名单群号（Exact / Subseq 诱饵≤3 / Repair 汉明≤1）。
 /// - B 分支：`digit_len≥5` 且 `exotic≥2` 且 (`brand` 或 `cjk_homo≥3`)。
+/// - C 分支：`homo≥4`、`eff_len≥8`、`strong_ratio≥0.5`；保护检查由调用方先行完成。
 pub fn gate(
     chars: &[Sch],
     ns: usize,
@@ -356,13 +418,22 @@ pub fn gate(
     whitelist: &HashSet<String>,
 ) -> (Tier, SpanSignals) {
     let sig = analyze_span(chars, ns, ne);
+    (tier_for(&sig, whitelist), sig)
+}
+
+/// 对已就最终区间计算的信号执行 A/B/C 三分支。
+pub fn tier_for(sig: &SpanSignals, whitelist: &HashSet<String>) -> Tier {
     if whitelist.iter().any(|w| whitelist_match(&sig.digits, w)) {
-        return (Tier::B, sig);
+        return Tier::A;
     }
     if sig.digit_len >= 5 && sig.exotic >= 2 && (sig.brand || sig.cjk_homo >= 3) {
-        return (Tier::B, sig);
+        return Tier::B;
     }
-    (Tier::C, sig)
+    // C 分支（P2.9 单项调整：strong_ratio 0.5 → 0.4，其余条件不变）。
+    if sig.cjk_homo >= 4 && sig.eff_len >= 8 && sig.strong_ratio >= 0.4 {
+        return Tier::B;
+    }
+    Tier::C
 }
 
 /// 数字流 vs 白名单群号：Exact / Subseq（诱饵 ≤3）/ Repair（等长汉明 ≤1）。
@@ -458,6 +529,25 @@ mod tests {
         assert_eq!(sig.exotic, 2, "exotic={}", sig.exotic);
         assert_eq!(sig.cjk_homo, 4);
         assert_eq!(t, Tier::B);
+    }
+
+    #[test]
+    fn gate_c_branch_accepts_dense_homophones_without_exotic() {
+        let chars = build("吴吾泗韭扒甲乙丙丁");
+        let (tier, sig) = gate(&chars, 0, chars.len(), &empty_wl());
+        assert_eq!(sig.cjk_homo, 5);
+        assert_eq!(sig.exotic, 0);
+        assert_eq!(sig.eff_len, 9);
+        assert!(sig.strong_ratio >= 0.5);
+        assert_eq!(tier, Tier::B);
+    }
+
+    #[test]
+    fn gate_a_branch_returns_tier_a() {
+        let chars = build("290538713");
+        let wl = HashSet::from(["290538713".to_string()]);
+        let (tier, _) = gate(&chars, 0, chars.len(), &wl);
+        assert_eq!(tier, Tier::A);
     }
 
     #[test]

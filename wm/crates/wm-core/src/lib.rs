@@ -20,6 +20,7 @@ pub mod engine;
 pub mod error;
 pub mod host;
 pub mod index;
+pub mod interval;
 pub mod learn;
 pub mod profile;
 pub mod report;

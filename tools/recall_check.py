@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""S4 召回口径核对（长片段 / 短残骸双口径）。
+"""召回口径核对（**参考指标**，不作硬门禁分母）。
 
-把旧工具 `*.clean.report.txt` 的「删除清单」当作召回**分母**：逐条解析
+主门禁 = 自建金标准 fixture：
+  - `wm/tests/fixtures/golden_wm.jsonl`（召回，长片段 eff_len≥8，IoU≥0.8）
+  - `wm/tests/fixtures/golden_fp.jsonl`（精度，必须全 0）
+  - `wm/tests/fixtures/golden_wm_confirmed.jsonl`（30 条人工确认，召回 ≥95%）
+门禁实现见 `wm/crates/wm-assets/tests/{build_golden,fixture_scan,attribution}.rs`。
+
+本工具把旧 `*.clean.report.txt` 的「删除清单」当作**弱标注**：逐条解析
 `(行号, 删除内容, reason)`，在原始 TXT 对应行定位**码点 span**，再与
-`wm scan` 输出的 `final_spans` 做 IoU≥0.8 覆盖判定。
+`wm scan` 输出的 `final_spans` 做 IoU≥0.8 覆盖判定，仅作参考对照。
 
-口径（spec §6 S4.2）：
-  - **长片段**（删除内容 ≥8 码点）：主口径，P2 考核分母。
-  - **短残骸**（<8 码点，多为「残留清扫」单字符残骸）：另列，P3 考核。
+口径：
+  - 旧 report 的 reason 串与 span 边界均**不可信为真值**，只作五桶分解参考。
+  - **长片段**（删除内容 ≥8 码点）与**短残骸**（<8 码点）分别统计，不设百分比门禁。
 
 用法：
   wm scan corpus/dense_xianjian.txt > /tmp/scan.txt 2>/dev/null
