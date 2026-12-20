@@ -509,6 +509,7 @@ fn golden_wm_confirmed_recall() {
     let mut total = 0usize;
     let mut identity_hit = 0usize;
     let mut boundary_hit = 0usize;
+    let mut boundary_total = 0usize;
     let mut misses: Vec<String> = Vec::new();
     for raw in text.lines().filter(|l| !l.trim().is_empty()) {
         let Some(line_text) = json_str(raw, "line_text") else {
@@ -518,6 +519,9 @@ fn golden_wm_confirmed_recall() {
             continue;
         };
         let id = json_str(raw, "id").unwrap_or_default();
+        // P6.0 S2：60 条 `engine_verified` 只进 identity，不进 boundary_precision 分母。
+        let engine_verified =
+            json_str(raw, "span_source").as_deref() == Some("engine_verified");
         total += 1;
         let shadow = wm_core::corpus::shadow::Shadow::build(&line_text, &tables);
         let out = engine.score_line(&LineCtx {
@@ -547,10 +551,13 @@ fn golden_wm_confirmed_recall() {
             .iter()
             .map(|f| iou((s, e), (f.start, f.end)))
             .fold(0.0f32, f32::max);
-        if best >= 0.8 {
-            boundary_hit += 1;
+        if !engine_verified {
+            boundary_total += 1;
+            if best >= 0.8 {
+                boundary_hit += 1;
+            }
         }
-        if !identity || best < 0.8 {
+        if !identity || (!engine_verified && best < 0.8) {
             let spans: Vec<(u32, u32)> = out.final_spans.iter().map(|f| (f.start, f.end)).collect();
             misses.push(format!(
                 "{id} target=[{s},{e}) final={spans:?} identity={identity} IoU={best:.3} digits={digit_pos:?} target_text={:?}",
@@ -563,14 +570,13 @@ fn golden_wm_confirmed_recall() {
         }
     }
     println!(
-        "confirmed identity_recall {identity_hit}/{total}；boundary_precision(IoU>=0.8) {boundary_hit}/{total}"
+        "confirmed identity_recall {identity_hit}/{total}；boundary_precision(IoU>=0.8) {boundary_hit}/{boundary_total}（仅原 30 条人工 target）"
     );
     for m in &misses {
         println!("  miss {m}");
     }
-    assert!(total >= 30, "confirmed 样本不足：{total}");
-    // P5.9 门禁：identity 口径不变，阈值按裁决为 ≥95%（90 条口径目标；
-    // 60 条新样本尚未提供，当前分母 30 时要求 ≥29）。
+    assert_eq!(total, 90, "P6.0 起 confirmed 分母必须为 90（30 人工 + 60 新书）");
+    // P6.0 门禁：identity 口径不变，阈值 ≥95%。
     assert!(
         identity_hit * 100 >= total * 95,
         "confirmed identity_recall {identity_hit}/{total} 未达 95%（报告-only 项见 boundary_precision）"
