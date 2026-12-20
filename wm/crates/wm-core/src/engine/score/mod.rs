@@ -96,6 +96,8 @@ pub struct ScoreEngine {
     pub enable_whitespace: bool,
     /// 白名单群号（§2.3 A 分支）；默认空 → A 分支恒 false，只靠 B 分支。
     pub whitelist: HashSet<String>,
+    /// 可信词组表（Annotate 收缩/扩展拦截）；默认空 → 词组类规则不生效。
+    pub phrases: HashSet<String>,
 }
 
 impl Default for ScoreEngine {
@@ -106,6 +108,7 @@ impl Default for ScoreEngine {
             cfg: ScoreConfig::default(),
             enable_whitespace: true,
             whitelist: HashSet::new(),
+            phrases: HashSet::new(),
         }
     }
 }
@@ -220,17 +223,22 @@ impl ScoreEngine {
             }
         }
 
-        // ---- 5b. 最小复核（P2.5）----
-        let (kept, rejects) =
-            review::review_spans(chars, &survivor_pairs, &region_mask, &regions, REJECTS_MAX);
+        // ---- 5b. 边界精修：收缩(14规则) + 复核 + 扩展 + 尾吸收 + 合并 ----
+        let (kept, rejects) = crate::engine::annotate::refine(
+            chars,
+            &survivor_pairs,
+            &region_mask,
+            &regions,
+            &self.phrases,
+            REJECTS_MAX,
+        );
 
         // ---- 5c. 最终区间 Gate1 + 加固闸门（F1：求值区间即输出区间）----
         let mut final_spans: Vec<Span> = Vec::with_capacity(kept.len());
         let mut gate_eval_spans: Vec<Span> = Vec::with_capacity(kept.len());
         let mut gate_decisions: Vec<GateDecision> = Vec::with_capacity(kept.len());
         let mut tier_c_count: u32 = 0;
-        for r in &kept {
-            let (gs, ge) = (r.ns, r.ne);
+        for &(gs, ge) in &kept {
             let sig = review::analyze_span(chars, gs, ge);
             assert_eq!(
                 sig.cjk_homo as usize,
@@ -263,14 +271,6 @@ impl ScoreEngine {
                 });
                 continue;
             }
-            let original = span_of(chars, r.os, r.oe);
-            if !cand_spans
-                .iter()
-                .any(|s| s.start == original.start && s.end == original.end)
-            {
-                // 收缩前保护在最终区间被撤销时，补回该诊断候选。
-                cand_spans.push(original);
-            }
             let tier = review::tier_for(&sig, &self.whitelist);
             gate_decisions.push(GateDecision {
                 span: span_of(chars, gs, ge),
@@ -278,10 +278,8 @@ impl ScoreEngine {
                 tier,
             });
             if matches!(tier, Tier::A | Tier::B) {
-                let (fs, fe) = (r.ns, r.ne);
-                assert_eq!((gs, ge), (fs, fe), "final span 必须等于 gate 求值区间");
                 gate_eval_spans.push(span_of(chars, gs, ge));
-                final_spans.push(span_of(chars, fs, fe));
+                final_spans.push(span_of(chars, gs, ge));
             } else {
                 // Tier::C：降为人工队列，不计入 final_spans。
                 tier_c_count += 1;
@@ -455,6 +453,18 @@ mod tests {
 
     #[test]
     fn f1_gate_evaluates_exact_final_span() {
+        /// 区间 IoU（码点）。
+        fn iou(a: (u32, u32), b: (u32, u32)) -> f32 {
+            let lo = a.0.max(b.0);
+            let hi = a.1.min(b.1);
+            let inter = hi.saturating_sub(lo) as f32;
+            let union = (a.1 - a.0 + b.1 - b.0) as f32 - inter;
+            if union <= 0.0 {
+                0.0
+            } else {
+                inter / union
+            }
+        }
         let cases = [
             (
                 "dense:7493",
@@ -509,12 +519,22 @@ mod tests {
                 assert_eq!(sig.cjk_homo, 1);
                 assert!(!sig.brand, "孤立林不得提供品牌锚点");
             }
-            assert_eq!(
-                out.final_spans
-                    .iter()
-                    .any(|span| span.start == s as u32 && span.end == e as u32),
-                expect_final
-            );
+            // 边界精修（P3）后允许 ±1~2 字扩展；判定按 IoU≥0.8 覆盖（与金标准门禁同口径）。
+            let best_iou = out
+                .final_spans
+                .iter()
+                .map(|span| iou((ds as u32, de as u32), (span.start, span.end)))
+                .fold(0.0f32, f32::max);
+            if expect_final {
+                assert!(best_iou >= 0.8, "{name}: 证据区间应被 final 覆盖（IoU={best_iou:.3}）");
+            } else {
+                assert!(
+                    out.final_spans
+                        .iter()
+                        .all(|span| iou((s as u32, e as u32), (span.start, span.end)) < 0.5),
+                    "{name}: 该证据区间不得产出 final"
+                );
+            }
             assert_eq!(out.final_spans.len(), out.gate_eval_spans.len());
             for (final_span, gate_span) in out.final_spans.iter().zip(&out.gate_eval_spans) {
                 assert_eq!(final_span, gate_span, "{name}: gs/ge 必须等于 fs/fe");

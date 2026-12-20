@@ -180,6 +180,7 @@ fn golden_fp_zero_final_spans() {
     let assets = load_assets().expect("load assets");
     let engine = ScoreEngine {
         whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
         ..Default::default()
     };
     let tables = wm_core::corpus::bmp::BmpTables::build(
@@ -219,4 +220,93 @@ fn golden_fp_zero_final_spans() {
     }
     assert!(checked > 0, "golden_fp 为空");
     assert!(bad.is_empty(), "golden_fp 出现 final_spans: {bad:#?}");
+}
+
+/// 门禁：30 条人工确认水印召回 ≥95%（至少 29 条 IoU≥0.8）。
+///
+/// 未达标时打印每条未命中样本的目标区间、实际 final 区间与边界 diff。
+#[test]
+fn golden_wm_confirmed_recall() {
+    let path = format!(
+        "{}/../../tests/fixtures/golden_wm_confirmed.jsonl",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("读取 confirmed");
+    let assets = load_assets().expect("load assets");
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
+    let tables = wm_core::corpus::bmp::BmpTables::build(
+        &assets.homo,
+        &assets.cutoff,
+        &assets.fold,
+        &assets.supp,
+    )
+    .expect("tables");
+    let iou = |a: (u32, u32), b: (u32, u32)| -> f32 {
+        let lo = a.0.max(b.0);
+        let hi = a.1.min(b.1);
+        let inter = hi.saturating_sub(lo) as f32;
+        let union = (a.1 - a.0 + b.1 - b.0) as f32 - inter;
+        if union <= 0.0 {
+            0.0
+        } else {
+            inter / union
+        }
+    };
+    let mut total = 0usize;
+    let mut hit = 0usize;
+    let mut misses: Vec<String> = Vec::new();
+    for raw in text.lines().filter(|l| !l.trim().is_empty()) {
+        let Some(line_text) = json_str(raw, "line_text") else {
+            continue;
+        };
+        let Some((s, e)) = json_span(raw) else {
+            continue;
+        };
+        let id = json_str(raw, "id").unwrap_or_default();
+        total += 1;
+        let shadow = wm_core::corpus::shadow::Shadow::build(&line_text, &tables);
+        let out = engine.score_line(&LineCtx {
+            no: 0,
+            text: &line_text,
+            chars: &shadow.chars,
+            byte_base: 0,
+            sig: wm_core::corpus::shadow::Class::NONE,
+        });
+        let best = out
+            .final_spans
+            .iter()
+            .map(|f| iou((s, e), (f.start, f.end)))
+            .fold(0.0f32, f32::max);
+        if best >= 0.8 {
+            hit += 1;
+        } else {
+            let spans: Vec<(u32, u32)> = out
+                .final_spans
+                .iter()
+                .map(|f| (f.start, f.end))
+                .collect();
+            misses.push(format!(
+                "{id} target=[{s},{e}) final={spans:?} IoU={best:.3} target_text={:?}",
+                line_text
+                    .chars()
+                    .skip(s as usize)
+                    .take((e - s) as usize)
+                    .collect::<String>()
+            ));
+        }
+    }
+    let pct = 100.0 * hit as f64 / total.max(1) as f64;
+    println!("confirmed 召回 {hit}/{total} = {pct:.2}%");
+    for m in &misses {
+        println!("  miss {m}");
+    }
+    assert!(total >= 30, "confirmed 样本不足：{total}");
+    assert!(
+        hit * 100 >= total * 95,
+        "confirmed 召回 {hit}/{total} = {pct:.2}% < 95%（要求 ≥29/30）"
+    );
 }

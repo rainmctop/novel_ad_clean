@@ -76,6 +76,85 @@ pub struct PhraseTable {
     pub p4: HashSet<String>,
 }
 
+impl PhraseTable {
+    /// 解析 `phrases.toml`：`[p1]..[p4]` 分段，每行 `"词" = true` 或 `词 = true`。
+    ///
+    /// 只取键，忽略值；跳过空行与 `#` 注释。未知分段报 [`Error::Asset`]。
+    pub fn parse_toml(s: &str) -> Result<Self> {
+        let mut t = Self::default();
+        let mut cur: Option<u8> = None;
+        for (lineno, raw) in s.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(seg) = line.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+                cur = match seg.trim() {
+                    "p1" => Some(1),
+                    "p2" => Some(2),
+                    "p3" => Some(3),
+                    "p4" => Some(4),
+                    other => {
+                        return Err(Error::Asset(format!(
+                            "phrases.toml:{}: 未知分段 `{other}`",
+                            lineno + 1
+                        )))
+                    }
+                };
+                continue;
+            }
+            let Some(sec) = cur else {
+                return Err(Error::Asset(format!(
+                    "phrases.toml:{}: 键出现在分段之前",
+                    lineno + 1
+                )));
+            };
+            let Some((key, _)) = line.split_once('=') else {
+                return Err(Error::Asset(format!(
+                    "phrases.toml:{}: 缺少 `=`",
+                    lineno + 1
+                )));
+            };
+            let key = key.trim().trim_matches('"');
+            if key.is_empty() {
+                continue;
+            }
+            match sec {
+                1 => t.p1.insert(key.to_string()),
+                2 => t.p2.insert(key.to_string()),
+                3 => t.p3.insert(key.to_string()),
+                _ => t.p4.insert(key.to_string()),
+            };
+        }
+        Ok(t)
+    }
+
+    /// 是否命中任一级词组。
+    #[inline]
+    pub fn contains(&self, ph: &str) -> bool {
+        self.p1.contains(ph) || self.p2.contains(ph) || self.p3.contains(ph) || self.p4.contains(ph)
+    }
+
+    /// 全部词组（去重后的并集，供 Annotate 扩展拦截使用）。
+    pub fn all(&self) -> HashSet<String> {
+        let mut s = self.p1.clone();
+        s.extend(self.p2.iter().cloned());
+        s.extend(self.p3.iter().cloned());
+        s.extend(self.p4.iter().cloned());
+        s
+    }
+
+    /// 并集条目数。
+    pub fn len(&self) -> usize {
+        self.all().len()
+    }
+
+    /// 是否为空表。
+    pub fn is_empty(&self) -> bool {
+        self.p1.is_empty() && self.p2.is_empty() && self.p3.is_empty() && self.p4.is_empty()
+    }
+}
+
 /// 同音字表：常用同音字（st=1，不可锚）与标准/异体数词。
 #[derive(Clone, Debug, Default)]
 pub struct HomoTable {

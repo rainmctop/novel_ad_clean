@@ -149,6 +149,7 @@ fn run_scan(
         engine.threshold = t;
     }
     engine.whitelist = assets.whitelist.entries.clone();
+    engine.phrases = assets.phrases.all();
 
     let shadow = &corpus.shadow;
     let lines = &corpus.lines;
