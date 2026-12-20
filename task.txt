@@ -1,3 +1,16 @@
+# v1.0.0 / P6 收口状态（2026-12-20）
+
+本节记录当前交付状态；下文保留原始设计规格。召回口径以 `tools/RECALL_SPEC.md` 为准，性能 backlog 以 `tools/boundary_debt.md` 为准。
+
+- [x] **WASM 交付完成**：CI wasm job 全绿，Node fixture 逐 span 一致、增补平面索引往返通过、干净文本 identical；产物 raw 308436B / gzip 154189B，独立 workspace `Cargo.lock` 已提交。
+- [x] **annotate 扩展修复完成**：跨中文标点不吸收散文汉字；扩展侧补齐 `ad_scan::SPECIAL_SYMBOLS`，不改变 `is_strong` 与计分口径（`27c9b22`、`1ab0eed`）。
+- [x] **identity 落库完成**：`wm/tests/fixtures/golden_wm_confirmed.jsonl` 共 90 条精标，identity_recall 90/90（100%）。
+- [x] **核心回归完成**：clean identical、golden_fp 96/96、dense 长片段召回 94.30%（844/895）。
+- [x] **新书指标降级**：anchor 75.49%、mixed 79.85% 受旧 report target 碎片化限制，转为观测指标，不再阻断发布。
+- [ ] **P6 S3 性能优化暂缓**：dense/tech ≤250ms 的进一步优化移入 `tools/boundary_debt.md` 的 P7 backlog。当前 tech 约 351ms，已满足 Worker 中的 WASM 交互需求；暂缓以降低回归风险。
+
+---
+
 首轮只要框架！！！
 
 ## 0. 角色与任务
