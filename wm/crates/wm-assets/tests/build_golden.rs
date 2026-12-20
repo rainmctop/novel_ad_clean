@@ -319,15 +319,18 @@ fn gen_wm(
     (out, st)
 }
 
-/// 四条已裁决错标：旧 FP id、行号、report 原 span、新 WM span、固定 WM id、人工解码。
-const CORRECTIONS: &[(
-    &str,
+/// 单条纠错记录：旧 FP id、来源行、report 原 span、新 WM span、固定 WM id、人工解码。
+type Correction = (
+    &'static str,
     usize,
     (usize, usize),
     (usize, usize),
-    &str,
-    Option<&str>,
-)] = &[
+    &'static str,
+    Option<&'static str>,
+);
+
+/// 四条已裁决错标。
+const CORRECTIONS: &[Correction] = &[
     ("fp0022", 34894, (6, 18), (0, 22), "wm1351", None),
     (
         "fp0079",
@@ -534,6 +537,18 @@ const SYNTHETIC: &[(&str, &str, &str)] = &[
     ("prose", "他一流二流三流地数着", "他一流二流三流地数着"),
     ("prose", "还是一点成长", "还是一点成长"),
     ("prose", "那些人的视线", "那些人的视线"),
+    ("prose", "她穿着舞衣在柳树下散步", "她穿着舞衣在柳树下散步"),
+    ("prose", "五六个人一起溜达散心", "五六个人一起溜达散心"),
+    ("prose", "零散的柳絮随风飘舞", "零散的柳絮随风飘舞"),
+];
+
+/// N3 散文白名单：仅这些人工构造的正常散文允许 `homo≥4` 进入 FP。
+///
+/// 报告来源的条目一旦 `homo≥4` 或白名单解码命中，一律视为真水印转 WM 候选池。
+const N3_PROSE: &[&str] = &[
+    "她穿着舞衣在柳树下散步",
+    "五六个人一起溜达散心",
+    "零散的柳絮随风飘舞",
 ];
 
 fn next_fp_id(next: &mut usize) -> String {
@@ -586,7 +601,31 @@ fn gen_fp(
         let chars: Vec<Sch> = Shadow::build(line_text, tables).chars;
         let scan = run_line(&engine, line_text, &chars);
 
-        // E2：任何重叠候选具有白名单/homo/品牌证据时，该行级目标不得成为 FP。
+        // 硬守卫 1（P2.9）：目标区间自身 `homo≥4` 或白名单解码命中 → 判为真水印，拒绝入 FP。
+        let target_sig = review::analyze_span(&chars, s, e);
+        let target_text: String = chars[s..e].iter().map(|c| c.orig).collect();
+        let target_wl = whitelist
+            .iter()
+            .any(|w| review::whitelist_match(&target_sig.digits, w));
+        if !N3_PROSE.contains(&target_text.as_str()) && (target_wl || target_sig.cjk_homo >= 4) {
+            println!(
+                "[fp-guard-target] {book_name}:{} target=[{s},{e}) homo={} digits={} wl={target_wl}",
+                ent.line, target_sig.cjk_homo, target_sig.digits
+            );
+            rejected_to_wm.push(WmRecord {
+                id: String::new(),
+                line_text: line_text.to_string(),
+                s,
+                e,
+                source_book: book_name.to_string(),
+                source_line: ent.line,
+                corrected_from: None,
+            });
+            continue;
+        }
+
+        // 硬守卫 2（E2）：任何重叠候选具有白名单/homo/品牌证据时，该目标不得成为 FP。
+        // 硬守卫 3（P2.9）：目标 5 字内命中品牌族正则（Brand/Lingmeng/Qunliao）→ 真水印铁证。
         let guard = scan.raw_candidates.iter().find_map(|c| {
             let cs = c.start as usize;
             let ce = c.end as usize;
@@ -604,6 +643,33 @@ fn gen_fp(
             println!(
                 "[fp-guard-reject] {book_name}:{} target=[{s},{e}) candidate=[{cs},{ce}) homo={} brand={} digits={}",
                 ent.line, sig.cjk_homo, sig.brand, sig.digits
+            );
+            rejected_to_wm.push(WmRecord {
+                id: String::new(),
+                line_text: line_text.to_string(),
+                s,
+                e,
+                source_book: book_name.to_string(),
+                source_line: ent.line,
+                corrected_from: None,
+            });
+            continue;
+        }
+
+        // 品牌族正则命中（含 ±5 字邻域）→ 该目标属真水印，转 WM 候选池。
+        let brand_hit = scan.detail.regex_hits.iter().find(|h| {
+            matches!(
+                h.family,
+                wm_core::engine::RegexFamily::Brand
+                    | wm_core::engine::RegexFamily::Lingmeng
+                    | wm_core::engine::RegexFamily::Qunliao
+            ) && (h.start as i64) < (e as i64 + 5)
+                && (h.end as i64) > (s as i64 - 5)
+        });
+        if let Some(h) = brand_hit {
+            println!(
+                "[fp-guard-brand] {book_name}:{} target=[{s},{e}) brand_hit=[{},{}] {:?}",
+                ent.line, h.start, h.end, h.family
             );
             rejected_to_wm.push(WmRecord {
                 id: String::new(),
@@ -637,16 +703,26 @@ fn gen_fp(
 
     for &pattern in PATTERNS {
         let mut count = out.iter().filter(|r| r.pattern == pattern).count();
+        let mut n3_count = out
+            .iter()
+            .filter(|r| r.pattern == pattern && r.layer == "N3")
+            .count();
         for &(_, line_text, target) in SYNTHETIC.iter().filter(|(p, _, _)| *p == pattern) {
-            if count >= 3 {
-                break;
-            }
             let byte = line_text.find(target).expect("synthetic target");
             let s = cp(&line_text[..byte]);
             let e = s + cp(target);
             let chars = Shadow::build(line_text, tables).chars;
-            let scan = run_line(&engine, line_text, &chars);
             let homo = gate1::cjk_homophone_count(&chars, s, e);
+            let layer = layer_of(homo);
+            // 补足策略：每模式 ≥3 条；prose 另需 ≥3 条 N3（homo≥4 的正常散文）。
+            let need = count < 3 || (pattern == "prose" && layer == "N3" && n3_count < 3);
+            if !need {
+                if count >= 3 && (pattern != "prose" || n3_count >= 3) {
+                    break;
+                }
+                continue;
+            }
+            let scan = run_line(&engine, line_text, &chars);
             let (_, reject_by) = classify_fp(line_text, &chars, s, e, &scan);
             out.push(FpRecord {
                 id: next_fp_id(&mut next_id),
@@ -658,13 +734,19 @@ fn gen_fp(
                 source: "synthetic",
                 reason_raw: "synthetic".to_string(),
                 homo,
-                layer: layer_of(homo),
+                layer,
                 pattern,
                 reject_by,
             });
             count += 1;
+            if layer == "N3" {
+                n3_count += 1;
+            }
         }
         assert!(count >= 3, "FP 模式 {pattern} 不足 3 条");
+        if pattern == "prose" {
+            assert!(n3_count >= 3, "prose 模式 N3 层不足 3 条");
+        }
     }
     println!(
         "=== golden_fp：report 定位 {located}，保留 {}，守卫转 WM {} ===",

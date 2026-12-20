@@ -126,3 +126,97 @@ fn empty_line_no_panic() {
     let r = scan("少年远行。\n\n");
     assert_eq!(r.final_spans, 0);
 }
+
+/// 解析 JSONL 字符串字段（含转义）。
+fn json_str(line: &str, key: &str) -> Option<String> {
+    let pat = format!("\"{key}\": \"");
+    let start = line.find(&pat)? + pat.len();
+    let mut out = String::new();
+    let mut it = line[start..].chars();
+    while let Some(c) = it.next() {
+        match c {
+            '\\' => match it.next()? {
+                'n' => out.push('\n'),
+                'r' => out.push('\r'),
+                't' => out.push('\t'),
+                '"' => out.push('"'),
+                '\\' => out.push('\\'),
+                'u' => {
+                    let hex: String = it.by_ref().take(4).collect();
+                    if let Ok(v) = u32::from_str_radix(&hex, 16) {
+                        if let Some(ch) = char::from_u32(v) {
+                            out.push(ch);
+                        }
+                    }
+                }
+                other => out.push(other),
+            },
+            '"' => return Some(out),
+            other => out.push(other),
+        }
+    }
+    None
+}
+
+fn json_span(line: &str) -> Option<(u32, u32)> {
+    let pat = "\"span\": [";
+    let start = line.find(pat)? + pat.len();
+    let body: String = line[start..].chars().take_while(|&c| c != ']').collect();
+    let mut it = body.split(',');
+    Some((
+        it.next()?.trim().parse().ok()?,
+        it.next()?.trim().parse().ok()?,
+    ))
+}
+
+/// 门禁 2/3：`golden_fp` 每条目标不得被任何 `final_spans` 覆盖。
+#[test]
+fn golden_fp_zero_final_spans() {
+    let path = format!(
+        "{}/../../tests/fixtures/golden_fp.jsonl",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("读取 golden_fp");
+    let assets = load_assets().expect("load assets");
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        ..Default::default()
+    };
+    let tables = wm_core::corpus::bmp::BmpTables::build(
+        &assets.homo,
+        &assets.cutoff,
+        &assets.fold,
+        &assets.supp,
+    )
+    .expect("tables");
+    let mut checked = 0usize;
+    let mut bad: Vec<String> = Vec::new();
+    for raw in text.lines().filter(|l| !l.trim().is_empty()) {
+        let Some(line_text) = json_str(raw, "line_text") else {
+            continue;
+        };
+        let Some((s, e)) = json_span(raw) else {
+            continue;
+        };
+        let id = json_str(raw, "id").unwrap_or_default();
+        let shadow = wm_core::corpus::shadow::Shadow::build(&line_text, &tables);
+        let out = engine.score_line(&LineCtx {
+            no: 0,
+            text: &line_text,
+            chars: &shadow.chars,
+            byte_base: 0,
+            sig: wm_core::corpus::shadow::Class::NONE,
+        });
+        checked += 1;
+        for f in &out.final_spans {
+            if f.start < e && f.end > s {
+                bad.push(format!(
+                    "{id} target=[{s},{e}) final=[{},{}] {:?}",
+                    f.start, f.end, f.text
+                ));
+            }
+        }
+    }
+    assert!(checked > 0, "golden_fp 为空");
+    assert!(bad.is_empty(), "golden_fp 出现 final_spans: {bad:#?}");
+}
