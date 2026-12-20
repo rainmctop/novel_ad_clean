@@ -173,3 +173,136 @@ fn diag_clean_break_p58() {
     }
     println!("\n[S1] clean 中被 P5.8 整块口径抬过 0.4 的 Tier::C 片段数 = {flipped}");
 }
+
+/// P5.9 S3：相对 P5.8 回退基线的**新增 final** 抽样定性。
+///
+/// 输入：`/tmp/delta_<book>.tsv`（Python 侧由 baseline/new JSON 求差生成）。
+/// 输出字段：行号 / 原文±30 / span / tier / homo / digit_len / exotic / strong_ratio /
+/// 解码值 / strong_region 来源族。
+#[test]
+#[ignore = "P5.9 S3 增量定性"]
+fn diag_delta_review() {
+    let plan = [
+        ("tech_fanpai", 15usize),
+        ("anchor_zhengpai", 10usize),
+        ("mixed_zaogao", 10usize),
+    ];
+    for (book, want) in plan {
+        let delta_path = format!("/tmp/delta_{book}.tsv");
+        let raw = std::fs::read_to_string(&delta_path)
+            .unwrap_or_else(|e| panic!("读取 {delta_path} 失败：{e}"));
+        let mut rows: Vec<(usize, usize, usize)> = raw
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| {
+                let mut it = l.split('\t');
+                (
+                    it.next().unwrap().parse().unwrap(),
+                    it.next().unwrap().parse().unwrap(),
+                    it.next().unwrap().parse().unwrap(),
+                )
+            })
+            .collect();
+        rows.sort();
+        if rows.is_empty() {
+            println!("\n### {book}: 无新增 final");
+            continue;
+        }
+        let step = (rows.len() / want).max(1);
+        let picked: Vec<(usize, usize, usize)> =
+            rows.iter().copied().step_by(step).take(want).collect();
+
+        let path = format!("{}/../../../corpus/{book}.txt", env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(&path).expect("读取语料");
+        let assets = load_assets().expect("assets");
+        let cfg = Config::default();
+        let corpus = Corpus::prepare(text.as_bytes(), &assets, &cfg).expect("corpus");
+        let engine = ScoreEngine {
+            whitelist: assets.whitelist.entries.clone(),
+            phrases: assets.phrases.all(),
+            ..Default::default()
+        };
+        let lines = &corpus.lines;
+
+        println!(
+            "\n### {book}：新增 final {} 条，抽 {} 条",
+            rows.len(),
+            picked.len()
+        );
+        for (ln, gs, ge) in picked {
+            let s = lines.starts[ln] as usize;
+            let mut e = lines.starts[ln + 1] as usize;
+            if e > s && corpus.shadow.chars[e - 1].orig == '\n' {
+                e -= 1;
+            }
+            if e > s && corpus.shadow.chars[e - 1].orig == '\r' {
+                e -= 1;
+            }
+            let chars = &corpus.shadow.chars[s..e];
+            let t: String = chars.iter().map(|c| c.orig).collect();
+            let out = engine.score_line(&LineCtx {
+                no: ln as u32,
+                text: &t,
+                chars,
+                byte_base: lines.byte_starts[ln],
+                sig: lines.sigs[ln],
+            });
+            let hits = &out.detail.regex_hits;
+            let strong = mask_of(chars.len(), &{
+                let sh: Vec<RegexHit> = hits
+                    .iter()
+                    .filter(|h| {
+                        let ht: String = chars[h.start as usize..h.end as usize]
+                            .iter()
+                            .map(|c| c.orig)
+                            .collect();
+                        family_strong(h, &ht)
+                    })
+                    .copied()
+                    .collect();
+                sh
+            });
+            let sig = review::analyze_span_with_region(chars, gs, ge, &strong);
+            let tier = out
+                .gate_decisions
+                .iter()
+                .find(|d| d.span.start as usize == gs && d.span.end as usize == ge)
+                .map(|d| d.tier)
+                .unwrap_or_else(|| review::tier_for(&sig, &engine.whitelist));
+            let span_text: String = chars[gs..ge].iter().map(|c| c.orig).collect();
+            let lo = gs.saturating_sub(30);
+            let hi = (ge + 30).min(chars.len());
+            let ctx: String = chars[lo..hi].iter().map(|c| c.orig).collect();
+            let mut fams: Vec<String> = Vec::new();
+            for i in gs..ge {
+                for h in hits {
+                    if (h.start as usize) <= i && i < (h.end as usize) {
+                        let ht: String = chars[h.start as usize..h.end as usize]
+                            .iter()
+                            .map(|c| c.orig)
+                            .collect();
+                        let st = if family_strong(h, &ht) { "S" } else { "w" };
+                        let f = format!("{st}:{:?}", h.family);
+                        if !fams.contains(&f) {
+                            fams.push(f);
+                        }
+                    }
+                }
+            }
+            println!(
+                "- 行{} [{}..{}) tier={:?} homo={} digit_len={} exotic={} eff={} ratio={:.3} digits={} fams=[{}]\n  ctx={ctx:?}\n  span={span_text:?}",
+                ln + 1,
+                gs,
+                ge,
+                tier,
+                sig.cjk_homo,
+                sig.digit_len,
+                sig.exotic,
+                sig.eff_len,
+                sig.strong_ratio,
+                sig.digits,
+                fams.join(", ")
+            );
+        }
+    }
+}

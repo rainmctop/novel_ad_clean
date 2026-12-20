@@ -33,6 +33,7 @@ fn load_supp() -> HashMap<char, u8> {
 
 #[test]
 #[ignore]
+#[allow(clippy::needless_range_loop)] // 诊断逐位打印，索引 i 同时用于 chars 与位号
 fn fp0003_evidence() {
     let assets = load_assets().expect("assets");
     let t = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("t");

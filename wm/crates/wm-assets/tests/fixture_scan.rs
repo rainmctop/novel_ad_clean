@@ -388,7 +388,7 @@ fn diag_boundary_evidence() {
         &assets.supp,
     )
     .expect("tables");
-    let ids = ["wm0389", "wm0912", "wm0986", "wm0993"];
+    let ids = ["wm0389", "wm0912", "wm0986", "wm0993", "wm0667", "wm0392"];
     for raw in text.lines().filter(|l| !l.trim().is_empty()) {
         let Some(line_text) = json_str(raw, "line_text") else {
             continue;
@@ -569,8 +569,10 @@ fn golden_wm_confirmed_recall() {
         println!("  miss {m}");
     }
     assert!(total >= 30, "confirmed 样本不足：{total}");
+    // P5.9 门禁：identity 口径不变，阈值按裁决为 ≥95%（90 条口径目标；
+    // 60 条新样本尚未提供，当前分母 30 时要求 ≥29）。
     assert!(
-        identity_hit == total,
-        "confirmed identity_recall {identity_hit}/{total} 未达 30/30（报告-only 项见 boundary_precision）"
+        identity_hit * 100 >= total * 95,
+        "confirmed identity_recall {identity_hit}/{total} 未达 95%（报告-only 项见 boundary_precision）"
     );
 }

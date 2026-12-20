@@ -109,7 +109,7 @@ pub fn apply_once(
 
     let mut out = String::with_capacity(text.len());
     let mut prev = 0usize;
-    let mut seam: Option<char> = None;
+    let mut seam: Option<char>;
     for (s, e) in merged {
         if s < prev {
             continue;

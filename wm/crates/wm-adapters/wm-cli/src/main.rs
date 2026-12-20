@@ -178,9 +178,11 @@ fn run_clean(args: &[String]) -> Result<ExitCode, String> {
     let cfg = Config::default();
     let corpus =
         Corpus::prepare(&bytes, &assets, &cfg).map_err(|e| format!("语料预处理失败：{e}"))?;
-    let mut engine = ScoreEngine::default();
-    engine.whitelist = assets.whitelist.entries.clone();
-    engine.phrases = assets.phrases.all();
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
 
     let shadow = &corpus.shadow;
     let lines = &corpus.lines;
@@ -414,12 +416,12 @@ fn run_scan(
     let mut t_score = std::time::Duration::ZERO;
     let mut t_rec = std::time::Duration::ZERO;
 
-    let mut engine = ScoreEngine::default();
-    if let Some(t) = threshold {
-        engine.threshold = t;
-    }
-    engine.whitelist = assets.whitelist.entries.clone();
-    engine.phrases = assets.phrases.all();
+    let engine = ScoreEngine {
+        threshold: threshold.unwrap_or(wm_core::engine::score::SUSPECT_THRESHOLD),
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
 
     let shadow = &corpus.shadow;
     let lines = &corpus.lines;

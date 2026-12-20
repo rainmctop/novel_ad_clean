@@ -228,6 +228,7 @@ fn bigram_expand_block(l: &Line<'_>, pulled: &Sch, inner: &Sch, a: usize, b: usi
 ///
 /// 规则序固定：`A → B → C2 → P1L → P1R → P2R → P2L → P2LR → P3R → P3L → P4`
 /// `→ C4b → C5 → C4`；任一规则命中即 restart（最多 10 轮）。
+#[allow(clippy::int_plus_one, clippy::mut_range_bound)] // 保留与 ad_scan 逐行对齐的边界写法
 pub(crate) fn shrink(l: &Line<'_>, s: usize, e: usize) -> (usize, usize, Vec<usize>) {
     let n = l.n();
     let mut ns = s;
@@ -574,6 +575,7 @@ fn adish(sch: &Sch) -> bool {
 }
 
 /// 左右扩展（各 ≤2），返回新 `(ns, ne)`。
+#[allow(clippy::collapsible_if)] // 保留两级条件以对应 ad_scan 的短路语义
 pub(crate) fn expand(
     l: &Line<'_>,
     ns0: usize,

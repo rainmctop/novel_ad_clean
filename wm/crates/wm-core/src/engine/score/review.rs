@@ -584,11 +584,11 @@ mod tests {
 
     #[test]
     fn gate_accepts_dense_watermark() {
-        // 令斯IX祁san司 = 049734：digit_len=6、exotic=2、cjk_homo=4 → 过。
+        // 令斯IX祁san司 = 049734：digit_len=6、exotic=1（P5.5 起拼音不计 exotic）、homo=4 → 过。
         let chars = build("令斯IX祁san司");
         let (t, sig) = gate(&chars, 0, chars.len(), &empty_wl());
         assert_eq!(sig.digit_len, 6, "digits={}", sig.digits);
-        assert_eq!(sig.exotic, 2, "exotic={}", sig.exotic);
+        assert_eq!(sig.exotic, 1, "exotic={}", sig.exotic);
         assert_eq!(sig.cjk_homo, 4);
         assert_eq!(t, Tier::B);
     }
@@ -616,7 +616,9 @@ mod tests {
     fn whitelist_match_kinds() {
         assert!(whitelist_match("049734", "049734"));
         assert!(whitelist_match("049734", "04734")); // subseq 诱饵 1
-        assert!(whitelist_match("049734", "049735")); // repair 汉明 1
+                                                     // RepairSame 要求等长且 len≥8（S3 裁决），用 8 位样本验证汉明 1。
+        assert!(whitelist_match("04973400", "04973500"));
+        assert!(!whitelist_match("049734", "049735")); // len<8 不走 Repair
         assert!(!whitelist_match("049734", "123456"));
         assert!(!whitelist_match("049734", "月漪")); // 非数字白名单条目不匹配
     }

@@ -311,7 +311,7 @@ fn asset_parity_char_by_char() {
             // ad_scan 允许一个源字映射到多个目标（`_FOLD_LETTERS` 是 list），
             // Rust 侧单目标，只要落在权威目标集合内即视为一致。
             if let Some(&at) = assets.fold.map.get(s) {
-                let ok = targets.split(',').any(|t| t.chars().next() == Some(at));
+                let ok = targets.split(',').any(|t| t.starts_with(at));
                 if !ok {
                     issues.lines.push(format!(
                         "fold: {} 目标 expected={{{targets}}} actual={at}",
