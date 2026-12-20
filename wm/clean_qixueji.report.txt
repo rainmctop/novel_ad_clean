@@ -1,0 +1,2412 @@
+== 删除清单（共 0 处）==
+== 保护清单（共 2183 处）==
+[行3] Some(PureAscii) : sfacg
+[行3] Some(PureAscii) ID: 776297
+[行4] Some(NoCjkHomophone) : 53
+[行4] Some(PureAscii) : 2026-10-25 15
+[行42] Some(NoCjkHomophone)  
+[行42] Some(PureAscii)  &#183
+[行71] Some(NoCjkHomophone)  
+[行71] Some(NoCjkHomophone)  
+[行71] Some(NoCjkHomophone)  
+[行71] Some(NoCjkHomophone)  
+[行71] Some(NoCjkHomophone)  
+[行79] Some(NoCjkHomophone)  
+[行79] Some(NoCjkHomophone) .... 
+[行83] Some(NoCjkHomophone)  
+[行83] Some(NoCjkHomophone)  
+[行83] Some(NoCjkHomophone)  
+[行83] Some(NoCjkHomophone)  
+[行83] Some(NoCjkHomophone)  
+[行90] Some(NoCjkHomophone)  
+[行90] Some(NoCjkHomophone) .... 
+[行90] Some(NoCjkHomophone)  
+[行95] Some(NoCjkHomophone)  
+[行95] Some(NoCjkHomophone)  
+[行95] Some(NoCjkHomophone)  
+[行95] Some(NoCjkHomophone)  
+[行95] Some(NoCjkHomophone)  
+[行100] Some(NoCjkHomophone)  “...... 
+[行100] Some(NoCjkHomophone)  
+[行100] Some(NoCjkHomophone)  
+[行100] Some(NoCjkHomophone)  
+[行115] Some(NoCjkHomophone)  
+[行115] Some(NoCjkHomophone) .... 
+[行115] Some(NoCjkHomophone)  
+[行125] Some(NoCjkHomophone)  “黯...... 
+[行125] Some(NoCjkHomophone)  
+[行125] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行148] Some(NoCjkHomophone)  
+[行163] Some(NoCjkHomophone)  
+[行187] Some(NoCjkHomophone)  
+[行187] Some(NoCjkHomophone)  
+[行187] Some(NoCjkHomophone)  
+[行187] Some(NoCjkHomophone)  
+[行187] Some(NoCjkHomophone)  
+[行187] Some(NoCjkHomophone)  
+[行188] Some(NoCjkHomophone)  
+[行188] Some(NoCjkHomophone)  
+[行188] Some(NoCjkHomophone)  
+[行188] Some(NoCjkHomophone)  
+[行199] Some(NoCjkHomophone)  
+[行199] Some(NoCjkHomophone) .... 
+[行199] Some(NoCjkHomophone)  
+[行199] Some(NoCjkHomophone)  
+[行199] Some(NoCjkHomophone)  
+[行207] Some(NoCjkHomophone)  
+[行207] Some(NoCjkHomophone)  
+[行207] Some(NoCjkHomophone) .... 
+[行207] Some(NoCjkHomophone)  
+[行218] Some(NoCjkHomophone)  
+[行218] Some(NoCjkHomophone)  
+[行218] Some(NoCjkHomophone) .... 
+[行218] Some(NoCjkHomophone)  
+[行218] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行239] Some(NoCjkHomophone)  
+[行240] Some(NoCjkHomophone)  
+[行240] Some(NoCjkHomophone)  
+[行240] Some(NoCjkHomophone)  
+[行240] Some(NoCjkHomophone)  
+[行240] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行242] Some(NoCjkHomophone)  
+[行251] Some(NoCjkHomophone) .... 
+[行251] Some(NoCjkHomophone) , 
+[行251] Some(NoCjkHomophone)  
+[行255] Some(NoCjkHomophone)  
+[行255] Some(NoCjkHomophone)  
+[行258] Some(NoCjkHomophone)  
+[行258] Some(NoCjkHomophone) .. 
+[行258] Some(NoCjkHomophone)  
+[行258] Some(NoCjkHomophone)  
+[行264] Some(NoCjkHomophone)  
+[行264] Some(NoCjkHomophone) .... 
+[行264] Some(NoCjkHomophone)  
+[行264] Some(NoCjkHomophone)  
+[行266] Some(NoCjkHomophone) , 
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone) .... 
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone)  
+[行267] Some(NoCjkHomophone) , 
+[行269] Some(NoCjkHomophone)  
+[行269] Some(NoCjkHomophone)  
+[行269] Some(NoCjkHomophone)  
+[行284] Some(NoCjkHomophone)  
+[行284] Some(NoCjkHomophone) .... 
+[行284] Some(NoCjkHomophone)  
+[行287] Some(NoCjkHomophone)  
+[行287] Some(NoCjkHomophone) .... 
+[行288] Some(NoCjkHomophone)  
+[行288] Some(NoCjkHomophone) .... 
+[行288] Some(NoCjkHomophone)  
+[行288] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone) .... 
+[行305] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone)  
+[行305] Some(NoCjkHomophone)  
+[行307] Some(NoCjkHomophone)  
+[行307] Some(NoCjkHomophone)  
+[行307] Some(NoCjkHomophone)  
+[行307] Some(NoCjkHomophone)  
+[行321] Some(NoCjkHomophone)  
+[行321] Some(NoCjkHomophone)  
+[行325] Some(NoCjkHomophone)  “...... 
+[行325] Some(NoCjkHomophone)  
+[行325] Some(NoCjkHomophone)  
+[行325] Some(NoCjkHomophone)  
+[行325] Some(NoCjkHomophone)  
+[行325] Some(NoCjkHomophone)  
+[行330] Some(NoCjkHomophone)  
+[行330] Some(NoCjkHomophone)  
+[行330] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone) .... 
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行332] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行340] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行342] Some(NoCjkHomophone)  
+[行344] Some(NoCjkHomophone)  
+[行344] Some(NoCjkHomophone)  
+[行356] Some(NoCjkHomophone)  
+[行356] Some(NoCjkHomophone)  
+[行356] Some(NoCjkHomophone) . 
+[行356] Some(NoCjkHomophone)  
+[行361] Some(NoCjkHomophone)  “...... 
+[行361] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone) , 
+[行381] Some(NoCjkHomophone)  
+[行381] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone) , 
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行400] Some(NoCjkHomophone)  
+[行402] Some(NoCjkHomophone)  
+[行402] Some(NoCjkHomophone)  
+[行402] Some(NoCjkHomophone) .... 
+[行402] Some(NoCjkHomophone)  
+[行402] Some(NoCjkHomophone)  
+[行417] Some(NoCjkHomophone)  
+[行417] Some(NoCjkHomophone)  
+[行417] Some(NoCjkHomophone)  
+[行417] Some(NoCjkHomophone) .... 
+[行417] Some(NoCjkHomophone)  
+[行417] Some(NoCjkHomophone)  
+[行418] Some(NoCjkHomophone)  
+[行418] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone) , 
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行420] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone) .... 
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行421] Some(NoCjkHomophone)  
+[行437] Some(NoCjkHomophone)  
+[行437] Some(NoCjkHomophone)  
+[行448] Some(NoCjkHomophone)  
+[行448] Some(NoCjkHomophone) .... 
+[行448] Some(NoCjkHomophone)  
+[行448] Some(NoCjkHomophone)  
+[行448] Some(NoCjkHomophone)  
+[行448] Some(NoCjkHomophone)  
+[行451] Some(NoCjkHomophone) .... 
+[行461] Some(NoCjkHomophone)  “咦? 
+[行461] Some(NoCjkHomophone)  
+[行461] Some(NoCjkHomophone)  
+[行461] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone)  
+[行463] Some(NoCjkHomophone) ! 以!
+[行466] Some(NoCjkHomophone)  
+[行466] Some(NoCjkHomophone) .... 
+[行466] Some(NoCjkHomophone)  
+[行466] Some(NoCjkHomophone)  
+[行466] Some(NoCjkHomophone)  
+[行470] Some(NoCjkHomophone)  
+[行470] Some(NoCjkHomophone)  
+[行482] Some(NoCjkHomophone)  
+[行482] Some(NoCjkHomophone)  
+[行482] Some(NoCjkHomophone) , 
+[行484] Some(NoCjkHomophone) .... 
+[行486] Some(NoCjkHomophone)  
+[行486] Some(NoCjkHomophone) .... 
+[行486] Some(NoCjkHomophone)  
+[行486] Some(NoCjkHomophone)  
+[行493] Some(NoCjkHomophone)  
+[行493] Some(NoCjkHomophone) , 
+[行499] Some(NoCjkHomophone)  
+[行499] Some(NoCjkHomophone) .... 
+[行499] Some(NoCjkHomophone)  
+[行499] Some(NoCjkHomophone)  
+[行499] Some(NoCjkHomophone)  
+[行500] Some(NoCjkHomophone)  
+[行500] Some(NoCjkHomophone)  
+[行500] Some(NoCjkHomophone) .... 
+[行500] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  唔, 
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行509] Some(NoCjkHomophone)  
+[行511] Some(NoCjkHomophone)  
+[行511] Some(NoCjkHomophone) .... 
+[行511] Some(NoCjkHomophone)  
+[行511] Some(NoCjkHomophone)  
+[行515] Some(NoCjkHomophone)  
+[行515] Some(NoCjkHomophone)  
+[行515] Some(NoCjkHomophone)  
+[行515] Some(NoCjkHomophone) .... 
+[行515] Some(NoCjkHomophone)  
+[行515] Some(NoCjkHomophone)  
+[行517] Some(NoCjkHomophone)  
+[行517] Some(NoCjkHomophone) .... 
+[行517] Some(NoCjkHomophone)  
+[行517] Some(NoCjkHomophone)  
+[行517] Some(NoCjkHomophone)  
+[行517] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone) .... 
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行529] Some(NoCjkHomophone)  
+[行530] Some(NoCjkHomophone)  
+[行530] Some(NoCjkHomophone) .... 
+[行541] Some(NoCjkHomophone)  “咦? 
+[行541] Some(NoCjkHomophone)  
+[行541] Some(NoCjkHomophone)  
+[行541] Some(NoCjkHomophone)  
+[行542] Some(NoCjkHomophone)  
+[行542] Some(NoCjkHomophone)  
+[行542] Some(NoCjkHomophone)  
+[行542] Some(NoCjkHomophone)  
+[行542] Some(NoCjkHomophone)  
+[行542] Some(NoCjkHomophone)  
+[行545] Some(NoCjkHomophone)  
+[行545] Some(NoCjkHomophone)  
+[行545] Some(NoCjkHomophone)  
+[行545] Some(NoCjkHomophone) , 
+[行545] Some(NoCjkHomophone)  
+[行548] Some(NoCjkHomophone)  
+[行548] Some(NoCjkHomophone)  
+[行548] Some(NoCjkHomophone) ...... 
+[行548] Some(NoCjkHomophone)  
+[行548] Some(NoCjkHomophone)  
+[行550] Some(NoCjkHomophone)  
+[行550] Some(NoCjkHomophone) .... 
+[行550] Some(NoCjkHomophone)  
+[行550] Some(NoCjkHomophone)  
+[行550] Some(NoCjkHomophone)  
+[行569] Some(NoCjkHomophone) .... 
+[行572] Some(NoCjkHomophone) .... 
+[行572] Some(NoCjkHomophone)  
+[行572] Some(NoCjkHomophone)  
+[行572] Some(NoCjkHomophone)  
+[行572] Some(NoCjkHomophone) .... 
+[行583] Some(NoCjkHomophone)  咦? 
+[行583] Some(NoCjkHomophone)  
+[行583] Some(NoCjkHomophone) .... 
+[行594] Some(NoCjkHomophone) .... 
+[行594] Some(NoCjkHomophone)  
+[行596] Some(NoCjkHomophone)  
+[行596] Some(NoCjkHomophone) .... 
+[行601] Some(NoCjkHomophone)  
+[行601] Some(NoCjkHomophone) .... 
+[行601] Some(NoCjkHomophone)  
+[行602] Some(NoCjkHomophone)  
+[行602] Some(NoCjkHomophone) .... 
+[行602] Some(NoCjkHomophone)  
+[行602] Some(NoCjkHomophone)  
+[行602] Some(NoCjkHomophone)  
+[行604] Some(NoCjkHomophone)  
+[行604] Some(NoCjkHomophone)  
+[行604] Some(NoCjkHomophone)  
+[行604] Some(NoCjkHomophone)  
+[行605] Some(NoCjkHomophone)  
+[行605] Some(NoCjkHomophone)  
+[行607] Some(NoCjkHomophone)  
+[行615] Some(NoCjkHomophone)  “唔...... 
+[行615] Some(NoCjkHomophone)  
+[行615] Some(NoCjkHomophone)  
+[行615] Some(NoCjkHomophone)  
+[行621] Some(NoCjkHomophone) .... 
+[行621] Some(NoCjkHomophone)  
+[行625] Some(NoCjkHomophone) .... 
+[行625] Some(NoCjkHomophone)  
+[行625] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行642] Some(EmoticonParen) ( இ д இ )】
+[行642] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行642] Some(NoCjkHomophone)  
+[行644] Some(NoCjkHomophone)  
+[行644] Some(NoCjkHomophone) .... 
+[行644] Some(NoCjkHomophone)  
+[行644] Some(NoCjkHomophone)  
+[行644] Some(NoCjkHomophone)  
+[行644] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone) .... 
+[行647] Some(NoCjkHomophone)  唔, 
+[行647] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone)  
+[行647] Some(NoCjkHomophone)  
+[行650] Some(NoCjkHomophone)  
+[行650] Some(NoCjkHomophone) .... 
+[行650] Some(NoCjkHomophone)  
+[行650] Some(NoCjkHomophone)  
+[行650] Some(NoCjkHomophone)  
+[行658] Some(NoCjkHomophone)  
+[行658] Some(NoCjkHomophone) .... 
+[行658] Some(NoCjkHomophone)  
+[行658] Some(NoCjkHomophone)  
+[行658] Some(NoCjkHomophone)  
+[行671] Some(NoCjkHomophone)  
+[行671] Some(NoCjkHomophone) .... 
+[行671] Some(NoCjkHomophone)  
+[行671] Some(NoCjkHomophone)  
+[行671] Some(NoCjkHomophone)  
+[行671] Some(NoCjkHomophone)  
+[行671] Some(NoCjkHomophone) .... 
+[行672] Some(NoCjkHomophone)  
+[行672] Some(NoCjkHomophone)  
+[行672] Some(NoCjkHomophone) ...... 
+[行672] Some(NoCjkHomophone)  
+[行672] Some(NoCjkHomophone)  
+[行672] Some(NoCjkHomophone)  
+[行672] Some(NoCjkHomophone)  
+[行677] Some(NoCjkHomophone)  
+[行677] Some(NoCjkHomophone)  
+[行677] Some(NoCjkHomophone)  ~
+[行677] Some(NoCjkHomophone)  
+[行677] Some(NoCjkHomophone)  
+[行677] Some(NoCjkHomophone)  
+[行678] Some(NoCjkHomophone)  
+[行678] Some(NoCjkHomophone) .... 
+[行678] Some(NoCjkHomophone)  
+[行678] Some(NoCjkHomophone) .... 
+[行678] Some(NoCjkHomophone)  
+[行678] Some(NoCjkHomophone)  
+[行678] Some(NoCjkHomophone)  
+[行688] Some(NoCjkHomophone)  
+[行688] Some(NoCjkHomophone)  
+[行688] Some(NoCjkHomophone)  
+[行705] Some(NoCjkHomophone) .... 
+[行705] Some(NoCjkHomophone)  
+[行713] Some(NoCjkHomophone)  
+[行713] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  “嚯? 
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行714] Some(NoCjkHomophone)  
+[行718] Some(NoCjkHomophone)  
+[行719] Some(NoCjkHomophone)  
+[行719] Some(NoCjkHomophone) .... 
+[行719] Some(NoCjkHomophone)  
+[行719] Some(NoCjkHomophone)  
+[行719] Some(NoCjkHomophone)  
+[行719] Some(NoCjkHomophone)  
+[行727] Some(NoCjkHomophone)  
+[行727] Some(NoCjkHomophone)  
+[行730] Some(NoCjkHomophone)  
+[行730] Some(NoCjkHomophone) .... 
+[行730] Some(NoCjkHomophone)  
+[行730] Some(NoCjkHomophone) .... 
+[行730] Some(NoCjkHomophone)  
+[行730] Some(NoCjkHomophone)  
+[行733] Some(NoCjkHomophone) .... 
+[行765] Some(NoCjkHomophone)  
+[行765] Some(NoCjkHomophone)  
+[行765] Some(NoCjkHomophone)  
+[行765] Some(NoCjkHomophone)  
+[行765] Some(NoCjkHomophone)  
+[行765] Some(NoCjkHomophone)  
+[行765] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone) .... 
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行769] Some(NoCjkHomophone)  
+[行770] Some(NoCjkHomophone)  
+[行770] Some(NoCjkHomophone)  
+[行780] Some(NoCjkHomophone)  
+[行780] Some(NoCjkHomophone)  
+[行780] Some(NoCjkHomophone)  
+[行780] Some(NoCjkHomophone)  
+[行784] Some(NoCjkHomophone)  
+[行784] Some(NoCjkHomophone)  
+[行784] Some(NoCjkHomophone)  
+[行791] Some(NoCjkHomophone) .... 
+[行805] Some(NoCjkHomophone)  
+[行805] Some(NoCjkHomophone) .... 
+[行805] Some(NoCjkHomophone)  
+[行805] Some(NoCjkHomophone)  
+[行805] Some(NoCjkHomophone) .... 
+[行805] Some(NoCjkHomophone)  
+[行807] Some(NoCjkHomophone)  “...... 
+[行807] Some(NoCjkHomophone)  
+[行809] Some(NoCjkHomophone)  
+[行809] Some(NoCjkHomophone)  
+[行809] Some(NoCjkHomophone)  
+[行850] Some(NoCjkHomophone)  
+[行850] Some(NoCjkHomophone)  
+[行850] Some(NoCjkHomophone) .... 
+[行850] Some(NoCjkHomophone)  
+[行859] Some(NoCjkHomophone)  
+[行859] Some(NoCjkHomophone)  
+[行859] Some(NoCjkHomophone)  
+[行859] Some(NoCjkHomophone)  
+[行859] Some(NoCjkHomophone) ? 
+[行859] Some(NoCjkHomophone)  
+[行861] Some(NoCjkHomophone)  “...... 
+[行861] Some(NoCjkHomophone)  
+[行861] Some(NoCjkHomophone)  
+[行861] Some(NoCjkHomophone)  
+[行861] Some(NoCjkHomophone)  
+[行861] Some(NoCjkHomophone)  
+[行862] Some(NoCjkHomophone)  
+[行862] Some(NoCjkHomophone)  
+[行862] Some(NoCjkHomophone)  
+[行862] Some(NoCjkHomophone)  
+[行862] Some(NoCjkHomophone) , 
+[行862] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行865] Some(NoCjkHomophone)  
+[行869] Some(NoCjkHomophone)  
+[行869] Some(NoCjkHomophone) , 
+[行869] Some(NoCjkHomophone)  
+[行893] Some(NoCjkHomophone)  
+[行893] Some(NoCjkHomophone)  
+[行893] Some(NoCjkHomophone)  
+[行893] Some(NoCjkHomophone)  
+[行893] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone) .... 
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行911] Some(NoCjkHomophone)  
+[行913] Some(NoCjkHomophone)  
+[行913] Some(NoCjkHomophone) .... 
+[行913] Some(NoCjkHomophone)  
+[行913] Some(NoCjkHomophone)  
+[行917] Some(NoCjkHomophone)  
+[行917] Some(NoCjkHomophone) .... 
+[行917] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行939] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone) .... 
+[行940] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone)  
+[行940] Some(NoCjkHomophone)  
+[行943] Some(NoCjkHomophone)  
+[行943] Some(NoCjkHomophone) .... 
+[行943] Some(EmoticonParen)  (` へ ´) 
+[行943] Some(NoCjkHomophone)  
+[行955] Some(NoCjkHomophone)  
+[行955] Some(NoCjkHomophone)  
+[行955] Some(NoCjkHomophone)  
+[行972] Some(NoCjkHomophone)  “
+[行972] Some(NoCjkHomophone)  
+[行972] Some(NoCjkHomophone)  
+[行988] Some(NoCjkHomophone)  
+[行988] Some(NoCjkHomophone)  
+[行988] Some(NoCjkHomophone)  
+[行988] Some(NoCjkHomophone)  
+[行988] Some(NoCjkHomophone)  
+[行991] Some(NoCjkHomophone)  
+[行1009] Some(PureAscii)  “【Rider
+[行1009] Some(NoCjkHomophone)  
+[行1009] Some(NoCjkHomophone)  
+[行1009] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone) .... 
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1014] Some(NoCjkHomophone)  
+[行1040] Some(NoCjkHomophone)  
+[行1045] Some(NoCjkHomophone)  
+[行1045] Some(NoCjkHomophone)  
+[行1045] Some(NoCjkHomophone) .... 
+[行1045] Some(NoCjkHomophone)  
+[行1045] Some(NoCjkHomophone)  
+[行1045] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1051] Some(NoCjkHomophone)  
+[行1060] Some(NoCjkHomophone) , 
+[行1060] Some(NoCjkHomophone)  
+[行1060] Some(NoCjkHomophone)  
+[行1082] Some(NoCjkHomophone)  
+[行1082] Some(NoCjkHomophone)  
+[行1082] Some(NoCjkHomophone)  
+[行1082] Some(NoCjkHomophone)  
+[行1082] Some(NoCjkHomophone)  
+[行1082] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone)  
+[行1091] Some(NoCjkHomophone) .... 
+[行1093] Some(NoCjkHomophone)  
+[行1094] Some(NoCjkHomophone)  
+[行1094] Some(NoCjkHomophone) .... 
+[行1094] Some(NoCjkHomophone)  
+[行1094] Some(NoCjkHomophone)  
+[行1098] Some(NoCjkHomophone)  
+[行1098] Some(NoCjkHomophone)  
+[行1101] Some(NoCjkHomophone)  
+[行1101] Some(NoCjkHomophone) .... 
+[行1101] Some(NoCjkHomophone)  
+[行1101] Some(NoCjkHomophone)  
+[行1101] Some(NoCjkHomophone)  
+[行1101] Some(NoCjkHomophone)  
+[行1101] Some(NoCjkHomophone)  
+[行1102] Some(NoCjkHomophone)  “...... 
+[行1102] Some(NoCjkHomophone)  
+[行1102] Some(NoCjkHomophone)  
+[行1102] Some(NoCjkHomophone)  
+[行1103] Some(NoCjkHomophone)  
+[行1103] Some(NoCjkHomophone)  
+[行1103] Some(NoCjkHomophone)  
+[行1124] Some(NoCjkHomophone)  
+[行1124] Some(NoCjkHomophone) .... 
+[行1124] Some(NoCjkHomophone)  
+[行1124] Some(NoCjkHomophone)  
+[行1132] Some(NoCjkHomophone)  
+[行1132] Some(NoCjkHomophone) .... 
+[行1132] Some(NoCjkHomophone)  
+[行1148] Some(NoCjkHomophone) .... 
+[行1148] Some(NoCjkHomophone)  
+[行1148] Some(NoCjkHomophone)  
+[行1148] Some(NoCjkHomophone)  
+[行1165] Some(NoCjkHomophone)  
+[行1165] Some(NoCjkHomophone) .... 
+[行1165] Some(NoCjkHomophone)  
+[行1165] Some(NoCjkHomophone) .... 
+[行1165] Some(NoCjkHomophone)  
+[行1169] Some(NoCjkHomophone)  
+[行1169] Some(NoCjkHomophone) .... 
+[行1169] Some(NoCjkHomophone)  
+[行1169] Some(NoCjkHomophone)  
+[行1170] Some(NoCjkHomophone)  “...... 
+[行1170] Some(NoCjkHomophone)  
+[行1170] Some(NoCjkHomophone)  
+[行1170] Some(NoCjkHomophone)  
+[行1170] Some(NoCjkHomophone)  
+[行1173] Some(NoCjkHomophone)  
+[行1173] Some(NoCjkHomophone) .... 
+[行1173] Some(NoCjkHomophone) .... 
+[行1173] Some(NoCjkHomophone)  
+[行1173] Some(NoCjkHomophone)  
+[行1173] Some(NoCjkHomophone)  
+[行1173] Some(NoCjkHomophone)  
+[行1177] Some(NoCjkHomophone)  
+[行1177] Some(NoCjkHomophone)  
+[行1177] Some(NoCjkHomophone)  
+[行1177] Some(NoCjkHomophone)  
+[行1185] Some(NoCjkHomophone)  
+[行1185] Some(NoCjkHomophone)  
+[行1185] Some(NoCjkHomophone) .... 
+[行1189] Some(NoCjkHomophone)  
+[行1189] Some(NoCjkHomophone) , 
+[行1189] Some(NoCjkHomophone)  
+[行1192] Some(NoCjkHomophone)  
+[行1192] Some(NoCjkHomophone)  
+[行1192] Some(NoCjkHomophone)  
+[行1192] Some(NoCjkHomophone) .... 
+[行1192] Some(NoCjkHomophone)  
+[行1192] Some(NoCjkHomophone)  
+[行1227] Some(NoCjkHomophone)  
+[行1227] Some(NoCjkHomophone)  
+[行1227] Some(NoCjkHomophone)  
+[行1227] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone) , 
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1230] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone) , 
+[行1231] Some(NoCjkHomophone)  
+[行1231] Some(NoCjkHomophone)  
+[行1235] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone) .... 
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1255] Some(NoCjkHomophone)  
+[行1256] Some(NoCjkHomophone)  
+[行1256] Some(NoCjkHomophone)  
+[行1256] Some(NoCjkHomophone)  
+[行1256] Some(NoCjkHomophone)  
+[行1256] Some(NoCjkHomophone)  
+[行1256] Some(NoCjkHomophone)  
+[行1270] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1272] Some(NoCjkHomophone)  
+[行1276] Some(NoCjkHomophone) , 
+[行1279] Some(NoCjkHomophone)  
+[行1279] Some(NoCjkHomophone) .... 
+[行1279] Some(NoCjkHomophone)  
+[行1279] Some(NoCjkHomophone)  
+[行1283] Some(NoCjkHomophone)  
+[行1283] Some(NoCjkHomophone)  
+[行1284] Some(NoCjkHomophone)  
+[行1284] Some(NoCjkHomophone)  
+[行1284] Some(NoCjkHomophone)  
+[行1284] Some(NoCjkHomophone) .... 
+[行1284] Some(NoCjkHomophone)  
+[行1301] Some(NoCjkHomophone)  
+[行1301] Some(NoCjkHomophone)  
+[行1301] Some(NoCjkHomophone)  
+[行1302] Some(NoCjkHomophone)  
+[行1302] Some(NoCjkHomophone) , 
+[行1302] Some(NoCjkHomophone)  
+[行1305] Some(NoCjkHomophone)  “...... 
+[行1305] Some(NoCjkHomophone)  
+[行1305] Some(NoCjkHomophone)  
+[行1314] Some(NoCjkHomophone) , 
+[行1314] Some(NoCjkHomophone)  
+[行1321] Some(NoCjkHomophone)  
+[行1321] Some(NoCjkHomophone)  
+[行1321] Some(NoCjkHomophone)  
+[行1321] Some(NoCjkHomophone)  
+[行1321] Some(NoCjkHomophone)  
+[行1321] Some(NoCjkHomophone)  
+[行1331] Some(NoCjkHomophone)  
+[行1331] Some(NoCjkHomophone)  
+[行1331] Some(NoCjkHomophone)  
+[行1331] Some(NoCjkHomophone)  
+[行1331] Some(NoCjkHomophone)  
+[行1331] Some(NoCjkHomophone)  
+[行1333] Some(NoCjkHomophone)  
+[行1333] Some(NoCjkHomophone)  
+[行1333] Some(NoCjkHomophone) .... 
+[行1333] Some(NoCjkHomophone)  
+[行1348] Some(NoCjkHomophone)  
+[行1348] Some(NoCjkHomophone)  
+[行1348] Some(NoCjkHomophone) .... 
+[行1348] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone) .... 
+[行1367] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone)  
+[行1367] Some(NoCjkHomophone)  
+[行1376] Some(NoCjkHomophone)  
+[行1376] Some(NoCjkHomophone) .... 
+[行1376] Some(NoCjkHomophone)  
+[行1385] Some(NoCjkHomophone)  
+[行1385] Some(NoCjkHomophone)  
+[行1385] Some(NoCjkHomophone)  
+[行1385] Some(NoCjkHomophone)  
+[行1385] Some(NoCjkHomophone)  
+[行1385] Some(NoCjkHomophone)  
+[行1386] Some(NoCjkHomophone)  0 
+[行1389] Some(NoCjkHomophone)  
+[行1389] Some(NoCjkHomophone) .... 
+[行1389] Some(NoCjkHomophone)  
+[行1389] Some(NoCjkHomophone)  
+[行1389] Some(NoCjkHomophone)  
+[行1389] Some(NoCjkHomophone)  
+[行1389] Some(NoCjkHomophone)  
+[行1402] Some(NoCjkHomophone) ?! 
+[行1422] Some(NoCjkHomophone)  
+[行1422] Some(NoCjkHomophone)  
+[行1422] Some(NoCjkHomophone)  
+[行1422] Some(NoCjkHomophone)  
+[行1429] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1437] Some(NoCjkHomophone)  
+[行1442] Some(NoCjkHomophone)  
+[行1442] Some(NoCjkHomophone)  
+[行1442] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone) .... 
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone) .... 
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1443] Some(NoCjkHomophone)  
+[行1445] Some(NoCjkHomophone)  
+[行1445] Some(NoCjkHomophone)  
+[行1445] Some(NoCjkHomophone) .... 
+[行1445] Some(NoCjkHomophone)  
+[行1445] Some(NoCjkHomophone)  
+[行1446] Some(NoCjkHomophone)  
+[行1446] Some(NoCjkHomophone)  0, 
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone) .... 
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone)  
+[行1463] Some(NoCjkHomophone)  
+[行1464] Some(NoCjkHomophone)  
+[行1469] Some(NoCjkHomophone) ?! 
+[行1469] Some(NoCjkHomophone)  
+[行1472] Some(NoCjkHomophone)  
+[行1472] Some(NoCjkHomophone) .... 
+[行1472] Some(NoCjkHomophone)  
+[行1472] Some(NoCjkHomophone)  
+[行1472] Some(NoCjkHomophone)  
+[行1472] Some(NoCjkHomophone)  
+[行1472] Some(NoCjkHomophone)  
+[行1491] Some(NoCjkHomophone)  
+[行1491] Some(NoCjkHomophone) ?! 
+[行1491] Some(NoCjkHomophone)  
+[行1491] Some(NoCjkHomophone)  
+[行1500] Some(NoCjkHomophone)  “!!!”
+[行1500] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone) .... 
+[行1506] Some(NoCjkHomophone)  
+[行1506] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone) .... 
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone)  
+[行1535] Some(NoCjkHomophone) .... 
+[行1535] Some(NoCjkHomophone)  
+[行1547] Some(NoCjkHomophone) .... 
+[行1552] Some(NoCjkHomophone)  “...... 
+[行1552] Some(NoCjkHomophone)  
+[行1552] Some(NoCjkHomophone)  
+[行1552] Some(NoCjkHomophone)  
+[行1563] Some(NoCjkHomophone)  “嘘 ~
+[行1563] Some(NoCjkHomophone)  
+[行1563] Some(NoCjkHomophone)  
+[行1569] Some(NoCjkHomophone)  
+[行1572] Some(NoCjkHomophone)  
+[行1572] Some(NoCjkHomophone)  
+[行1572] Some(NoCjkHomophone) .... 
+[行1572] Some(NoCjkHomophone)  
+[行1572] Some(NoCjkHomophone)  
+[行1572] Some(NoCjkHomophone)  
+[行1574] Some(NoCjkHomophone)  
+[行1574] Some(NoCjkHomophone) .... 
+[行1574] Some(NoCjkHomophone)  
+[行1574] Some(NoCjkHomophone)  
+[行1574] Some(NoCjkHomophone) .... 
+[行1574] Some(NoCjkHomophone)  
+[行1574] Some(NoCjkHomophone)  
+[行1584] Some(NoCjkHomophone)  
+[行1584] Some(NoCjkHomophone)  
+[行1584] Some(NoCjkHomophone)  
+[行1585] Some(NoCjkHomophone)  
+[行1585] Some(NoCjkHomophone)  
+[行1585] Some(NoCjkHomophone)  
+[行1585] Some(NoCjkHomophone) .... 
+[行1585] Some(NoCjkHomophone)  
+[行1585] Some(NoCjkHomophone)  
+[行1589] Some(NoCjkHomophone)  
+[行1589] Some(NoCjkHomophone)  
+[行1618] Some(NoCjkHomophone)  
+[行1618] Some(NoCjkHomophone)  
+[行1618] Some(NoCjkHomophone)  
+[行1618] Some(NoCjkHomophone)  
+[行1618] Some(NoCjkHomophone)  
+[行1619] Some(NoCjkHomophone)  
+[行1619] Some(NoCjkHomophone)  
+[行1622] Some(NoCjkHomophone)  
+[行1622] Some(NoCjkHomophone)  
+[行1622] Some(NoCjkHomophone)  
+[行1623] Some(NoCjkHomophone)  
+[行1623] Some(NoCjkHomophone)  
+[行1623] Some(NoCjkHomophone)  
+[行1623] Some(NoCjkHomophone) , 
+[行1623] Some(NoCjkHomophone)  
+[行1629] Some(NoCjkHomophone)  
+[行1629] Some(NoCjkHomophone)  
+[行1629] Some(NoCjkHomophone)  
+[行1629] Some(NoCjkHomophone)  
+[行1629] Some(NoCjkHomophone)  
+[行1634] Some(NoCjkHomophone)  
+[行1634] Some(NoCjkHomophone)  
+[行1634] Some(NoCjkHomophone) , 
+[行1635] Some(NoCjkHomophone)  
+[行1635] Some(NoCjkHomophone)  
+[行1635] Some(NoCjkHomophone)  
+[行1635] Some(NoCjkHomophone)  
+[行1635] Some(NoCjkHomophone) .... 
+[行1635] Some(NoCjkHomophone)  
+[行1635] Some(NoCjkHomophone)  
+[行1649] Some(NoCjkHomophone)  
+[行1649] Some(NoCjkHomophone)  
+[行1649] Some(NoCjkHomophone) .... 
+[行1649] Some(NoCjkHomophone)  
+[行1649] Some(NoCjkHomophone)  
+[行1649] Some(NoCjkHomophone)  
+[行1649] Some(NoCjkHomophone)  
+[行1659] Some(PureAscii)  402 
+[行1659] Some(NoCjkHomophone)  
+[行1659] Some(NoCjkHomophone)  
+[行1661] Some(NoCjkHomophone)  
+[行1661] Some(NoCjkHomophone)  
+[行1661] Some(NoCjkHomophone)  
+[行1673] Some(NoCjkHomophone)  
+[行1673] Some(NoCjkHomophone) .... 
+[行1673] Some(NoCjkHomophone)  
+[行1676] Some(NoCjkHomophone) .... 
+[行1684] Some(NoCjkHomophone)  
+[行1684] Some(NoCjkHomophone)  
+[行1684] Some(NoCjkHomophone)  
+[行1684] Some(NoCjkHomophone) , 
+[行1693] Some(NoCjkHomophone)  
+[行1702] Some(NoCjkHomophone) .... 
+[行1702] Some(NoCjkHomophone)  
+[行1702] Some(NoCjkHomophone)  
+[行1702] Some(NoCjkHomophone)  
+[行1706] Some(NoCjkHomophone)  
+[行1706] Some(NoCjkHomophone)  
+[行1706] Some(NoCjkHomophone)  
+[行1706] Some(NoCjkHomophone) .... 
+[行1706] Some(NoCjkHomophone)  
+[行1706] Some(NoCjkHomophone)  
+[行1706] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone) .... 
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1729] Some(NoCjkHomophone)  
+[行1738] Some(NoCjkHomophone)  
+[行1738] Some(NoCjkHomophone)  
+[行1738] Some(NoCjkHomophone)  
+[行1738] Some(NoCjkHomophone)  
+[行1738] Some(NoCjkHomophone)  
+[行1740] Some(NoCjkHomophone) .... 
+[行1748] Some(NoCjkHomophone)  
+[行1748] Some(NoCjkHomophone)  
+[行1748] Some(NoCjkHomophone)  
+[行1748] Some(NoCjkHomophone)  
+[行1748] Some(NoCjkHomophone)  
+[行1749] Some(NoCjkHomophone)  
+[行1749] Some(NoCjkHomophone) .... 
+[行1749] Some(NoCjkHomophone)  
+[行1749] Some(NoCjkHomophone)  
+[行1749] Some(NoCjkHomophone)  
+[行1750] Some(NoCjkHomophone)  “...... 
+[行1750] Some(NoCjkHomophone)  
+[行1750] Some(NoCjkHomophone)  
+[行1750] Some(NoCjkHomophone)  
+[行1750] Some(NoCjkHomophone)  
+[行1753] Some(NoCjkHomophone)  “
+[行1753] Some(NoCjkHomophone)  
+[行1753] Some(NoCjkHomophone)  
+[行1753] Some(NoCjkHomophone)  
+[行1753] Some(NoCjkHomophone)  
+[行1753] Some(NoCjkHomophone)  
+[行1753] Some(NoCjkHomophone)  
+[行1760] Some(NoCjkHomophone) .... 
+[行1760] Some(NoCjkHomophone) .... 
+[行1760] Some(NoCjkHomophone) .... 
+[行1782] Some(NoCjkHomophone)  
+[行1782] Some(NoCjkHomophone)  
+[行1790] Some(NoCjkHomophone)  
+[行1790] Some(NoCjkHomophone) .... 
+[行1790] Some(NoCjkHomophone)  
+[行1790] Some(NoCjkHomophone)  
+[行1790] Some(NoCjkHomophone)  
+[行1791] Some(NoCjkHomophone)  
+[行1791] Some(NoCjkHomophone) .... 
+[行1791] Some(NoCjkHomophone)  
+[行1791] Some(NoCjkHomophone)  
+[行1791] Some(NoCjkHomophone)  
+[行1791] Some(NoCjkHomophone)  
+[行1793] Some(NoCjkHomophone)  
+[行1793] Some(NoCjkHomophone)  
+[行1793] Some(NoCjkHomophone) ...... 
+[行1793] Some(NoCjkHomophone)  
+[行1793] Some(NoCjkHomophone)  
+[行1793] Some(NoCjkHomophone)  
+[行1814] Some(NoCjkHomophone)  
+[行1827] Some(NoCjkHomophone)  
+[行1827] Some(NoCjkHomophone)  
+[行1841] Some(NoCjkHomophone)  
+[行1841] Some(NoCjkHomophone)  
+[行1841] Some(NoCjkHomophone)  
+[行1841] Some(NoCjkHomophone) , 
+[行1847] Some(NoCjkHomophone)  “...... 
+[行1847] Some(NoCjkHomophone)  
+[行1847] Some(NoCjkHomophone)  
+[行1847] Some(NoCjkHomophone) .... 
+[行1847] Some(NoCjkHomophone)  
+[行1847] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone) .... 
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone) .... 
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1857] Some(NoCjkHomophone)  
+[行1872] Some(NoCjkHomophone)  
+[行1872] Some(NoCjkHomophone) .... 
+[行1872] Some(NoCjkHomophone)  
+[行1872] Some(NoCjkHomophone)  
+[行1873] Some(NoCjkHomophone)  
+[行1873] Some(NoCjkHomophone) .... 
+[行1873] Some(NoCjkHomophone)  
+[行1873] Some(NoCjkHomophone)  
+[行1873] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone) .... 
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1878] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1887] Some(NoCjkHomophone)  
+[行1890] Some(NoCjkHomophone)  
+[行1890] Some(NoCjkHomophone) .... 
+[行1890] Some(NoCjkHomophone)  
+[行1891] Some(NoCjkHomophone)  
+[行1891] Some(NoCjkHomophone) .... 
+[行1891] Some(NoCjkHomophone)  
+[行1891] Some(NoCjkHomophone)  
+[行1891] Some(NoCjkHomophone)  
+[行1895] Some(NoCjkHomophone)  
+[行1895] Some(NoCjkHomophone)  
+[行1915] Some(NoCjkHomophone)  
+[行1915] Some(NoCjkHomophone) . 
+[行1915] Some(NoCjkHomophone)  
+[行1915] Some(NoCjkHomophone)  
+[行1920] Some(NoCjkHomophone)  
+[行1921] Some(NoCjkHomophone)  
+[行1921] Some(NoCjkHomophone)  
+[行1921] Some(NoCjkHomophone)  
+[行1921] Some(NoCjkHomophone)  
+[行1921] Some(NoCjkHomophone)  
+[行1933] Some(NoCjkHomophone) .... 
+[行1933] Some(NoCjkHomophone)  
+[行1933] Some(NoCjkHomophone)  
+[行1933] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone) ??? 
+[行1939] Some(NoCjkHomophone) ??? 
+[行1939] Some(NoCjkHomophone)  
+[行1939] Some(NoCjkHomophone)  
+[行1941] Some(NoCjkHomophone)  
+[行1941] Some(NoCjkHomophone) , 
+[行1951] Some(NoCjkHomophone)  
+[行1951] Some(NoCjkHomophone) .... 
+[行1963] Some(NoCjkHomophone) ...... 
+[行1963] Some(NoCjkHomophone)  
+[行1971] Some(NoCjkHomophone)  
+[行1971] Some(NoCjkHomophone) .... 
+[行1971] Some(NoCjkHomophone)  
+[行1972] Some(NoCjkHomophone)  
+[行1972] Some(NoCjkHomophone)  
+[行1972] Some(NoCjkHomophone) .... 
+[行1972] Some(NoCjkHomophone)  
+[行1972] Some(NoCjkHomophone)  
+[行1972] Some(NoCjkHomophone)  
+[行1978] Some(NoCjkHomophone)  
+[行1978] Some(NoCjkHomophone)  
+[行1989] Some(NoCjkHomophone)  
+[行1989] Some(NoCjkHomophone) .... 
+[行1989] Some(NoCjkHomophone)  
+[行1989] Some(NoCjkHomophone)  
+[行1999] Some(NoCjkHomophone)  
+[行1999] Some(NoCjkHomophone) .... 
+[行1999] Some(NoCjkHomophone)  
+[行1999] Some(NoCjkHomophone)  
+[行1999] Some(NoCjkHomophone)  
+[行2008] Some(NoCjkHomophone)  “...... 
+[行2018] Some(NoCjkHomophone)  
+[行2018] Some(NoCjkHomophone) .... 
+[行2018] Some(NoCjkHomophone)  
+[行2019] Some(NoCjkHomophone)  
+[行2019] Some(NoCjkHomophone)  
+[行2019] Some(NoCjkHomophone) .... 
+[行2019] Some(NoCjkHomophone)  
+[行2029] Some(NoCjkHomophone)  
+[行2029] Some(NoCjkHomophone)  
+[行2029] Some(NoCjkHomophone)  
+[行2029] Some(NoCjkHomophone) .... 
+[行2029] Some(NoCjkHomophone)  
+[行2029] Some(NoCjkHomophone)  
+[行2029] Some(NoCjkHomophone)  
+[行2032] Some(NoCjkHomophone)  
+[行2032] Some(NoCjkHomophone) .... 
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2034] Some(NoCjkHomophone)  
+[行2040] Some(NoCjkHomophone)  
+[行2040] Some(NoCjkHomophone) .... 
+[行2040] Some(NoCjkHomophone)  
+[行2040] Some(NoCjkHomophone)  
+[行2040] Some(NoCjkHomophone)  
+[行2040] Some(NoCjkHomophone)  
+[行2040] Some(NoCjkHomophone)  
+[行2046] Some(NoCjkHomophone)  
+[行2046] Some(NoCjkHomophone)  
+[行2046] Some(NoCjkHomophone)  
+[行2046] Some(NoCjkHomophone) .... 
+[行2048] Some(NoCjkHomophone) .... 
+[行2048] Some(NoCjkHomophone)  
+[行2055] Some(NoCjkHomophone)  
+[行2055] Some(NoCjkHomophone)  
+[行2055] Some(NoCjkHomophone)  
+[行2057] Some(NoCjkHomophone)  
+[行2057] Some(NoCjkHomophone)  
+[行2057] Some(NoCjkHomophone)  
+[行2057] Some(NoCjkHomophone)  
+[行2066] Some(NoCjkHomophone)  
+[行2066] Some(PureAscii)  &#183
+[行2069] Some(NoCjkHomophone)  
+[行2069] Some(NoCjkHomophone) .. 
+[行2069] Some(NoCjkHomophone)  
+[行2069] Some(NoCjkHomophone)  
+[行2074] Some(NoCjkHomophone)  
+[行2078] Some(NoCjkHomophone)  
+[行2078] Some(NoCjkHomophone)  
+[行2078] Some(NoCjkHomophone) ...... 
+[行2079] Some(NoCjkHomophone)  
+[行2083] Some(NoCjkHomophone)  
+[行2083] Some(NoCjkHomophone)  
+[行2085] Some(NoCjkHomophone)  
+[行2087] Some(NoCjkHomophone)  
+[行2087] Some(NoCjkHomophone) .... 
+[行2109] Some(NoCjkHomophone)  
+[行2109] Some(NoCjkHomophone)  
+[行2109] Some(NoCjkHomophone)  
+[行2109] Some(NoCjkHomophone)  
+[行2126] Some(NoCjkHomophone)  
+[行2140] Some(NoCjkHomophone)  
+[行2149] Some(NoCjkHomophone)  
+[行2149] Some(NoCjkHomophone)  
+[行2150] Some(NoCjkHomophone)  
+[行2150] Some(NoCjkHomophone)  
+[行2150] Some(NoCjkHomophone) .... 
+[行2155] Some(NoCjkHomophone) .... 
+[行2158] Some(NoCjkHomophone) .... 
+[行2167] Some(NoCjkHomophone)  
+[行2167] Some(NoCjkHomophone) , 
+[行2167] Some(NoCjkHomophone)  
+[行2167] Some(NoCjkHomophone)  
+[行2167] Some(NoCjkHomophone)  
+[行2174] Some(NoCjkHomophone) .... 
+[行2183] Some(NoCjkHomophone)  
+[行2183] Some(NoCjkHomophone)  
+[行2183] Some(NoCjkHomophone) .... 
+[行2187] Some(NoCjkHomophone)  
+[行2187] Some(NoCjkHomophone) .... 
+[行2201] Some(NoCjkHomophone)  
+[行2201] Some(NoCjkHomophone)  
+[行2201] Some(NoCjkHomophone) : “?
+[行2202] Some(NoCjkHomophone) .... 
+[行2215] Some(NoCjkHomophone)  
+[行2215] Some(NoCjkHomophone)  
+[行2219] Some(PureAscii)  “I am the bone of my sword.( 
+[行2219] Some(NoCjkHomophone)  
+[行2219] Some(NoCjkHomophone)  
+[行2219] Some(NoCjkHomophone)  
+[行2219] Some(NoCjkHomophone)  
+[行2221] Some(PureAscii)  “Steel is my body, and fire is my blood.( 
+[行2221] Some(EmoticonParen)  
+[行2221] Some(NoCjkHomophone)  
+[行2221] Some(NoCjkHomophone)  
+[行2225] Some(PureAscii)  “With stood pain to create many weapons, waiting for one's arrival.( 
+[行2225] Some(NoCjkHomophone)  
+[行2225] Some(NoCjkHomophone)  
+[行2225] Some(NoCjkHomophone)  
+[行2225] Some(NoCjkHomophone)  
+[行2244] Some(MathFormula)  “My whole life was unlimited blade works.( 
+[行2244] Some(NoCjkHomophone)  
+[行2244] Some(NoCjkHomophone)  
+[行2244] Some(NoCjkHomophone)  
+[行2286] Some(NoCjkHomophone)  
+[行2286] Some(NoCjkHomophone) .... 
+[行2286] Some(NoCjkHomophone)  
+[行2286] Some(NoCjkHomophone)  
+[行2299] Some(NoCjkHomophone)  
+[行2309] Some(NoCjkHomophone) , 
+[行2315] Some(NoCjkHomophone)  
+[行2315] Some(NoCjkHomophone)  
+[行2315] Some(NoCjkHomophone) .... 
+[行2315] Some(NoCjkHomophone)  
+[行2318] Some(NoCjkHomophone) , 
+[行2318] Some(NoCjkHomophone)  
+[行2338] Some(NoCjkHomophone)  
+[行2352] Some(NoCjkHomophone) ...... 
+[行2357] Some(NoCjkHomophone)  
+[行2357] Some(NoCjkHomophone) .. 
+[行2357] Some(NoCjkHomophone)  
+[行2357] Some(NoCjkHomophone)  
+[行2362] Some(NoCjkHomophone)  
+[行2362] Some(NoCjkHomophone)  
+[行2362] Some(NoCjkHomophone)  
+[行2363] Some(NoCjkHomophone)  “唔...... 
+[行2363] Some(NoCjkHomophone)  
+[行2363] Some(NoCjkHomophone)  
+[行2366] Some(NoCjkHomophone)  
+[行2368] Some(NoCjkHomophone)  
+[行2368] Some(NoCjkHomophone) .... 
+[行2368] Some(NoCjkHomophone)  
+[行2370] Some(NoCjkHomophone)  “...... 
+[行2370] Some(NoCjkHomophone)  
+[行2370] Some(NoCjkHomophone)  
+[行2370] Some(NoCjkHomophone)  
+[行2371] Some(NoCjkHomophone)  
+[行2371] Some(NoCjkHomophone)  
+[行2371] Some(NoCjkHomophone) .... 
+[行2376] Some(NoCjkHomophone)  
+[行2376] Some(NoCjkHomophone) .... 
+[行2376] Some(NoCjkHomophone)  
+[行2376] Some(NoCjkHomophone)  
+[行2376] Some(NoCjkHomophone)  
+[行2379] Some(NoCjkHomophone)  
+[行2379] Some(NoCjkHomophone) .... 
+[行2379] Some(NoCjkHomophone)  
+[行2381] Some(NoCjkHomophone) .... 
+[行2400] Some(NoCjkHomophone)  
+[行2400] Some(NoCjkHomophone)  
+[行2400] Some(NoCjkHomophone)  
+[行2400] Some(NoCjkHomophone)  
+[行2402] Some(NoCjkHomophone)  
+[行2402] Some(NoCjkHomophone) .... 
+[行2402] Some(NoCjkHomophone)  
+[行2412] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone)  
+[行2413] Some(NoCjkHomophone) .... 
+[行2413] Some(NoCjkHomophone)  
+[行2425] Some(NoCjkHomophone)  
+[行2425] Some(NoCjkHomophone) , 
+[行2434] Some(NoCjkHomophone)  
+[行2434] Some(NoCjkHomophone)  
+[行2434] Some(NoCjkHomophone)  
+[行2434] Some(NoCjkHomophone)  
+[行2434] Some(NoCjkHomophone)  
+[行2434] Some(NoCjkHomophone)  
+[行2437] Some(NoCjkHomophone)  
+[行2437] Some(NoCjkHomophone)  
+[行2437] Some(NoCjkHomophone)  
+[行2437] Some(NoCjkHomophone)  
+[行2437] Some(NoCjkHomophone)  
+[行2437] Some(NoCjkHomophone) .... 
+[行2439] Some(NoCjkHomophone)  
+[行2439] Some(NoCjkHomophone) .... 
+[行2439] Some(NoCjkHomophone)  
+[行2445] Some(NoCjkHomophone)  
+[行2445] Some(NoCjkHomophone) .... 
+[行2445] Some(NoCjkHomophone)  
+[行2445] Some(NoCjkHomophone)  
+[行2445] Some(NoCjkHomophone)  
+[行2446] Some(NoCjkHomophone)  
+[行2446] Some(NoCjkHomophone) .... 
+[行2448] Some(NoCjkHomophone)  
+[行2448] Some(NoCjkHomophone)  
+[行2462] Some(NoCjkHomophone)  
+[行2470] Some(NoCjkHomophone)  
+[行2470] Some(NoCjkHomophone) .. 
+[行2470] Some(NoCjkHomophone)  
+[行2470] Some(NoCjkHomophone)  
+[行2472] Some(NoCjkHomophone) .... 
+[行2510] Some(NoCjkHomophone)  
+[行2510] Some(NoCjkHomophone)  
+[行2510] Some(NoCjkHomophone) ...... 
+[行2510] Some(NoCjkHomophone)  
+[行2510] Some(NoCjkHomophone) .... 
+[行2510] Some(NoCjkHomophone)  
+[行2527] Some(NoCjkHomophone)  
+[行2532] Some(NoCjkHomophone)  
+[行2532] Some(NoCjkHomophone)  
+[行2536] Some(NoCjkHomophone)  
+[行2536] Some(NoCjkHomophone)  
+[行2536] Some(NoCjkHomophone)  
+[行2536] Some(NoCjkHomophone)  
+[行2547] Some(NoCjkHomophone)  
+[行2547] Some(NoCjkHomophone) .... 
+[行2554] Some(NoCjkHomophone)  
+[行2554] Some(NoCjkHomophone) .... 
+[行2554] Some(NoCjkHomophone)  
+[行2554] Some(NoCjkHomophone)  
+[行2556] Some(NoCjkHomophone)  
+[行2556] Some(NoCjkHomophone)  
+[行2556] Some(NoCjkHomophone) .... 
+[行2556] Some(NoCjkHomophone)  
+[行2556] Some(NoCjkHomophone)  
+[行2557] Some(NoCjkHomophone)  
+[行2557] Some(NoCjkHomophone)  
+[行2557] Some(NoCjkHomophone) ...” 
+[行2567] Some(NoCjkHomophone)  
+[行2567] Some(NoCjkHomophone)  
+[行2567] Some(NoCjkHomophone) .... 
+[行2567] Some(NoCjkHomophone)  
+[行2567] Some(NoCjkHomophone)  
+[行2568] Some(NoCjkHomophone)  
+[行2568] Some(NoCjkHomophone) , 
+[行2568] Some(NoCjkHomophone)  
+[行2568] Some(NoCjkHomophone)  
+[行2568] Some(NoCjkHomophone)  
+[行2568] Some(NoCjkHomophone)  
+[行2568] Some(NoCjkHomophone)  
+[行2571] Some(NoCjkHomophone)  
+[行2571] Some(NoCjkHomophone)  
+[行2571] Some(NoCjkHomophone) .... 
+[行2571] Some(NoCjkHomophone)  
+[行2571] Some(NoCjkHomophone)  
+[行2571] Some(NoCjkHomophone)  
+[行2571] Some(NoCjkHomophone)  
+[行2578] Some(NoCjkHomophone)  
+[行2578] Some(NoCjkHomophone) .... 
+[行2578] Some(NoCjkHomophone)  
+[行2578] Some(NoCjkHomophone)  
+[行2590] Some(NoCjkHomophone)  
+[行2593] Some(NoCjkHomophone) .... 
+[行2593] Some(NoCjkHomophone)  
+[行2593] Some(NoCjkHomophone)  
+[行2593] Some(NoCjkHomophone)  
+[行2594] Some(NoCjkHomophone)  
+[行2594] Some(NoCjkHomophone)  
+[行2602] Some(NoCjkHomophone)  
+[行2602] Some(NoCjkHomophone) .... 
+[行2612] Some(NoCjkHomophone)  
+[行2612] Some(NoCjkHomophone)  
+[行2612] Some(NoCjkHomophone)  
+[行2612] Some(NoCjkHomophone)  
+[行2613] Some(NoCjkHomophone)  
+[行2613] Some(NoCjkHomophone)  
+[行2613] Some(NoCjkHomophone) .... 
+[行2613] Some(NoCjkHomophone) .... 
+[行2613] Some(NoCjkHomophone)  
+[行2613] Some(NoCjkHomophone)  
+[行2617] Some(NoCjkHomophone)  
+[行2617] Some(NoCjkHomophone)  
+[行2617] Some(NoCjkHomophone)  
+[行2619] Some(NoCjkHomophone)  
+[行2619] Some(NoCjkHomophone)  
+[行2619] Some(NoCjkHomophone)  
+[行2619] Some(NoCjkHomophone)  
+[行2628] Some(NoCjkHomophone)  “喏, 
+[行2628] Some(NoCjkHomophone)  
+[行2628] Some(NoCjkHomophone)  
+[行2628] Some(NoCjkHomophone)  
+[行2628] Some(NoCjkHomophone)  
+[行2640] Some(NoCjkHomophone)  
+[行2640] Some(NoCjkHomophone) .... 
+[行2640] Some(NoCjkHomophone)  
+[行2653] Some(NoCjkHomophone)  “嘘 ~
+[行2653] Some(NoCjkHomophone)  
+[行2653] Some(NoCjkHomophone)  
+[行2658] Some(NoCjkHomophone)  
+[行2658] Some(NoCjkHomophone) ..., 
+[行2658] Some(NoCjkHomophone)  
+[行2658] Some(NoCjkHomophone)  
+[行2658] Some(NoCjkHomophone)  
+[行2661] Some(NoCjkHomophone)  
+[行2661] Some(NoCjkHomophone)  
+[行2661] Some(NoCjkHomophone)  
+[行2665] Some(NoCjkHomophone)  “...... 
+[行2665] Some(NoCjkHomophone)  
+[行2666] Some(NoCjkHomophone)  
+[行2666] Some(NoCjkHomophone)  
+[行2666] Some(NoCjkHomophone) .... 
+[行2666] Some(NoCjkHomophone)  
+[行2666] Some(NoCjkHomophone)  
+[行2666] Some(NoCjkHomophone)  
+[行2672] Some(NoCjkHomophone)  
+[行2672] Some(NoCjkHomophone)  
+[行2672] Some(NoCjkHomophone)  
+[行2673] Some(NoCjkHomophone)  
+[行2673] Some(NoCjkHomophone) .... 
+[行2673] Some(NoCjkHomophone)  
+[行2673] Some(NoCjkHomophone)  
+[行2674] Some(NoCjkHomophone)  
+[行2674] Some(NoCjkHomophone) .... 
+[行2674] Some(NoCjkHomophone)  
+[行2674] Some(NoCjkHomophone)  
+[行2674] Some(NoCjkHomophone)  
+[行2676] Some(NoCjkHomophone)  “...... 
+[行2676] Some(NoCjkHomophone)  
+[行2693] Some(NoCjkHomophone)  
+[行2693] Some(NoCjkHomophone)  
+[行2693] Some(NoCjkHomophone)  
+[行2693] Some(NoCjkHomophone)  
+[行2693] Some(NoCjkHomophone)  
+[行2693] Some(NoCjkHomophone)  ** 
+[行2704] Some(NoCjkHomophone)  “oi, 
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone) .... 
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2704] Some(NoCjkHomophone)  
+[行2721] Some(NoCjkHomophone)  
+[行2721] Some(NoCjkHomophone) .... 
+[行2754] Some(NoCjkHomophone)  
+[行2754] Some(NoCjkHomophone)  
+[行2754] Some(NoCjkHomophone) .... 
+[行2754] Some(NoCjkHomophone)  
+[行2764] Some(NoCjkHomophone)  
+[行2764] Some(NoCjkHomophone)  
+[行2764] Some(NoCjkHomophone) .... 
+[行2764] Some(NoCjkHomophone)  
+[行2764] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2766] Some(NoCjkHomophone)  
+[行2771] Some(NoCjkHomophone)  
+[行2771] Some(NoCjkHomophone)  
+[行2771] Some(NoCjkHomophone)  
+[行2771] Some(NoCjkHomophone)  
+[行2771] Some(NoCjkHomophone)  
+[行2771] Some(NoCjkHomophone)  
+[行2782] Some(NoCjkHomophone)  
+[行2782] Some(NoCjkHomophone)  
+[行2782] Some(NoCjkHomophone)  
+[行2782] Some(NoCjkHomophone)  
+[行2782] Some(NoCjkHomophone)  
+[行2782] Some(NoCjkHomophone)  
+[行2802] Some(NoCjkHomophone)  
+[行2802] Some(NoCjkHomophone)  
+[行2802] Some(NoCjkHomophone)  
+[行2802] Some(NoCjkHomophone)  
+[行2802] Some(PureAscii)  17285 
+[行2803] Some(NoCjkHomophone)  
+[行2803] Some(PureAscii)  17254 
+[行2803] Some(NoCjkHomophone) .... 
+[行2803] Some(NoCjkHomophone)  
+[行2803] Some(NoCjkHomophone)  
+[行2803] Some(NoCjkHomophone)  
+[行2803] Some(NoCjkHomophone)  
+[行2820] Some(NoCjkHomophone)  
+[行2820] Some(NoCjkHomophone)  
+[行2820] Some(NoCjkHomophone)  
+[行2820] Some(NoCjkHomophone) , 
+[行2824] Some(NoCjkHomophone)  
+[行2824] Some(NoCjkHomophone)  
+[行2824] Some(NoCjkHomophone) .... 
+[行2824] Some(NoCjkHomophone)  
+[行2824] Some(NoCjkHomophone)  
+[行2824] Some(NoCjkHomophone)  
+[行2824] Some(NoCjkHomophone)  
+[行2837] Some(NoCjkHomophone)  
+[行2860] Some(NoCjkHomophone)  
+[行2860] Some(NoCjkHomophone)  
+[行2860] Some(PureAscii) , rnm 
+[行2860] Some(NoCjkHomophone)  
+[行2860] Some(NoCjkHomophone)  
+[行2860] Some(NoCjkHomophone)  
+[行2869] Some(NoCjkHomophone)  
+[行2869] Some(NoCjkHomophone) , 
+[行2869] Some(NoCjkHomophone)  
+[行2869] Some(NoCjkHomophone)  
+[行2869] Some(NoCjkHomophone)  
+[行2869] Some(NoCjkHomophone)  
+[行2869] Some(NoCjkHomophone)  
+[行2870] Some(NoCjkHomophone)  “...... 
+[行2874] Some(NoCjkHomophone)  
+[行2874] Some(NoCjkHomophone) .... 
+[行2874] Some(NoCjkHomophone)  
+[行2874] Some(NoCjkHomophone)  
+[行2882] Some(NoCjkHomophone)  
+[行2882] Some(NoCjkHomophone)  
+[行2886] Some(NoCjkHomophone)  
+[行2886] Some(NoCjkHomophone) .... 
+[行2886] Some(NoCjkHomophone)  
+[行2886] Some(NoCjkHomophone)  
+[行2886] Some(NoCjkHomophone)  
+[行2887] Some(NoCjkHomophone)  “咦? 
+[行2887] Some(NoCjkHomophone)  
+[行2887] Some(NoCjkHomophone)  
+[行2887] Some(NoCjkHomophone)  
+[行2892] Some(NoCjkHomophone)  
+[行2892] Some(NoCjkHomophone)  
+[行2892] Some(PureAscii)  108 
+[行2917] Some(NoCjkHomophone)  
+[行2917] Some(PureAscii)  402 
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone) .... 
+[行2925] Some(NoCjkHomophone) .... 
+[行2925] Some(NoCjkHomophone) .... 
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone)  
+[行2925] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone) .... 
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2936] Some(NoCjkHomophone)  
+[行2940] Some(NoCjkHomophone)  
+[行2940] Some(NoCjkHomophone)  
+[行2940] Some(NoCjkHomophone) , 
+[行2940] Some(NoCjkHomophone)  
+[行2940] Some(NoCjkHomophone)  
+[行2941] Some(NoCjkHomophone)  
+[行2941] Some(NoCjkHomophone) .... 
+[行2941] Some(NoCjkHomophone)  
+[行2975] Some(NoCjkHomophone) , 
+[行2998] Some(NoCjkHomophone)  
+[行2998] Some(NoCjkHomophone) .... 
+[行2998] Some(NoCjkHomophone)  
+[行3029] Some(NoCjkHomophone)  
+[行3029] Some(NoCjkHomophone) .... 
+[行3038] Some(NoCjkHomophone)  
+[行3038] Some(NoCjkHomophone)  
+[行3040] Some(NoCjkHomophone)  
+[行3040] Some(NoCjkHomophone)  
+[行3051] Some(NoCjkHomophone)  
+[行3051] Some(NoCjkHomophone) .... 
+[行3051] Some(NoCjkHomophone)  
+[行3051] Some(NoCjkHomophone)  
+[行3065] Some(NoCjkHomophone)  “唔!
+[行3065] Some(NoCjkHomophone)  
+[行3065] Some(NoCjkHomophone)  
+[行3066] Some(NoCjkHomophone)  
+[行3066] Some(NoCjkHomophone)  
+[行3066] Some(NoCjkHomophone) .... 
+[行3066] Some(NoCjkHomophone)  
+[行3066] Some(NoCjkHomophone)  
+[行3067] Some(NoCjkHomophone)  
+[行3067] Some(NoCjkHomophone)  
+[行3067] Some(NoCjkHomophone)  
+[行3067] Some(NoCjkHomophone) , 
+[行3067] Some(NoCjkHomophone)  
+[行3067] Some(NoCjkHomophone)  
+[行3068] Some(NoCjkHomophone)  
+[行3068] Some(NoCjkHomophone)  
+[行3068] Some(NoCjkHomophone) .... 
+[行3068] Some(NoCjkHomophone)  
+[行3068] Some(NoCjkHomophone)  
+[行3070] Some(NoCjkHomophone)  
+[行3075] Some(NoCjkHomophone)  
+[行3075] Some(NoCjkHomophone)  
+[行3075] Some(NoCjkHomophone) .... 
+[行3075] Some(NoCjkHomophone)  
+[行3075] Some(NoCjkHomophone)  
+[行3075] Some(NoCjkHomophone)  
+[行3081] Some(NoCjkHomophone)  
+[行3083] Some(NoCjkHomophone)  
+[行3083] Some(NoCjkHomophone) , 
+[行3083] Some(NoCjkHomophone)  
+[行3089] Some(NoCjkHomophone) .... 
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone) .... 
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3095] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3103] Some(NoCjkHomophone)  
+[行3104] Some(NoCjkHomophone)  
+[行3104] Some(NoCjkHomophone)  
+[行3104] Some(NoCjkHomophone)  
+[行3108] Some(NoCjkHomophone)  
+[行3108] Some(NoCjkHomophone)  
+[行3111] Some(NoCjkHomophone)  
+[行3111] Some(NoCjkHomophone) .... 
+[行3111] Some(NoCjkHomophone)  
+[行3111] Some(NoCjkHomophone)  
+[行3111] Some(NoCjkHomophone)  
+[行3124] Some(NoCjkHomophone)  
+[行3124] Some(NoCjkHomophone)  
+[行3124] Some(NoCjkHomophone) .... 
+[行3124] Some(NoCjkHomophone)  
+[行3124] Some(NoCjkHomophone)  
+[行3124] Some(NoCjkHomophone)  
+[行3148] Some(NoCjkHomophone)  
+[行3148] Some(NoCjkHomophone) .... 
+[行3148] Some(NoCjkHomophone)  
+[行3148] Some(NoCjkHomophone)  
+[行3148] Some(NoCjkHomophone)  
+[行3154] Some(NoCjkHomophone) ...... 
+[行3159] Some(NoCjkHomophone) .... 
+[行3164] Some(NoCjkHomophone)  
+[行3169] Some(NoCjkHomophone)  
+[行3187] Some(NoCjkHomophone)  “...... 
+[行3187] Some(NoCjkHomophone)  
+[行3187] Some(NoCjkHomophone)  
+[行3187] Some(NoCjkHomophone) .... 
+[行3187] Some(NoCjkHomophone)  
+[行3187] Some(NoCjkHomophone)  
+[行3196] Some(NoCjkHomophone)  
+[行3196] Some(NoCjkHomophone) .... 
+[行3196] Some(NoCjkHomophone)  
+[行3196] Some(NoCjkHomophone)  
+[行3226] Some(NoCjkHomophone)  
+[行3226] Some(NoCjkHomophone)  
+[行3226] Some(NoCjkHomophone)  
+[行3226] Some(NoCjkHomophone)  
+[行3237] Some(NoCjkHomophone)  
+[行3237] Some(NoCjkHomophone)  
+[行3237] Some(NoCjkHomophone)  
+[行3237] Some(NoCjkHomophone)  
+[行3237] Some(NoCjkHomophone)  
+[行3237] Some(NoCjkHomophone) .... 
+[行3237] Some(NoCjkHomophone)  
+[行3238] Some(NoCjkHomophone)  
+[行3238] Some(NoCjkHomophone) .... 
+[行3238] Some(NoCjkHomophone)  
+[行3238] Some(NoCjkHomophone) ...! 
+[行3250] Some(NoCjkHomophone)  
+[行3250] Some(NoCjkHomophone)  
+[行3250] Some(NoCjkHomophone)  唔, 
+[行3250] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone) .... 
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone)  
+[行3254] Some(NoCjkHomophone) ! 
+[行3254] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone)  
+[行3256] Some(NoCjkHomophone) .... 
+[行3256] Some(NoCjkHomophone)  
+[行3260] Some(NoCjkHomophone)  
+[行3260] Some(NoCjkHomophone)  
+[行3269] Some(NoCjkHomophone)  
+[行3269] Some(NoCjkHomophone) .... 
+[行3269] Some(NoCjkHomophone)  
+[行3269] Some(NoCjkHomophone)  
+[行3269] Some(NoCjkHomophone)  
+[行3280] Some(NoCjkHomophone)  “嘁...... 
+[行3280] Some(NoCjkHomophone)  
+[行3281] Some(NoCjkHomophone)  
+[行3281] Some(NoCjkHomophone)  
+[行3282] Some(NoCjkHomophone)  
+[行3282] Some(NoCjkHomophone)  
+[行3282] Some(NoCjkHomophone)  
+[行3282] Some(NoCjkHomophone)  
+[行3282] Some(NoCjkHomophone)  
+[行3282] Some(NoCjkHomophone) .... 
+[行3282] Some(NoCjkHomophone)  
+[行3285] Some(NoCjkHomophone)  “...... 
+[行3300] Some(NoCjkHomophone)  “...... 
+[行3300] Some(NoCjkHomophone)  
+[行3304] Some(NoCjkHomophone) .... 
+[行3305] Some(NoCjkHomophone)  
+[行3305] Some(NoCjkHomophone)  
+[行3305] Some(NoCjkHomophone)  
+[行3308] Some(NoCjkHomophone) , 
+[行3320] Some(NoCjkHomophone)  
+[行3329] Some(NoCjkHomophone)  
+[行3329] Some(NoCjkHomophone) , 
+[行3333] Some(NoCjkHomophone) .... 
+[行3333] Some(NoCjkHomophone) , 
+[行3337] Some(NoCjkHomophone)  
+[行3337] Some(NoCjkHomophone) .... 
+[行3352] Some(NoCjkHomophone)  
+[行3352] Some(NoCjkHomophone)  
+[行3352] Some(NoCjkHomophone)  
+[行3352] Some(NoCjkHomophone)  
+[行3356] Some(NoCjkHomophone)  
+[行3356] Some(NoCjkHomophone)  
+[行3356] Some(NoCjkHomophone) .... 
+[行3356] Some(NoCjkHomophone)  
+[行3356] Some(NoCjkHomophone)  
+[行3356] Some(NoCjkHomophone)  
+[行3356] Some(NoCjkHomophone)  
+[行3358] Some(NoCjkHomophone)  
+[行3358] Some(NoCjkHomophone)  
+[行3358] Some(NoCjkHomophone) . 
+[行3369] Some(NoCjkHomophone) .... 
+[行3369] Some(NoCjkHomophone)  
+[行3377] Some(NoCjkHomophone) .... 
+[行3410] Some(NoCjkHomophone)  
+[行3410] Some(NoCjkHomophone)  
+[行3417] Some(NoCjkHomophone)  
+[行3417] Some(NoCjkHomophone) .... 
+[行3420] Some(NoCjkHomophone) .... 
+[行3428] Some(NoCjkHomophone)  “唔...... 
+[行3428] Some(NoCjkHomophone)  
+[行3428] Some(NoCjkHomophone)  
+[行3430] Some(NoCjkHomophone)  
+[行3430] Some(NoCjkHomophone)  
+[行3430] Some(NoCjkHomophone)  
+[行3430] Some(NoCjkHomophone)  
+[行3437] Some(NoCjkHomophone)  
+[行3437] Some(NoCjkHomophone)  
+[行3437] Some(NoCjkHomophone)  
+[行3437] Some(NoCjkHomophone) .... 
+[行3438] Some(NoCjkHomophone)  
+[行3438] Some(NoCjkHomophone)  
+[行3438] Some(NoCjkHomophone)  
+[行3440] Some(NoCjkHomophone) .... 
+[行3450] Some(NoCjkHomophone)  
+[行3454] Some(NoCjkHomophone)  
+[行3454] Some(NoCjkHomophone)  
+[行3454] Some(NoCjkHomophone)  
+[行3454] Some(NoCjkHomophone)  
+[行3454] Some(NoCjkHomophone)  
+[行3456] Some(NoCjkHomophone)  
+[行3456] Some(NoCjkHomophone)  
+[行3456] Some(NoCjkHomophone) .... 
+[行3456] Some(NoCjkHomophone)  
+[行3462] Some(NoCjkHomophone)  
+[行3462] Some(NoCjkHomophone)  
+[行3462] Some(NoCjkHomophone)  
+[行3462] Some(NoCjkHomophone)  
+[行3462] Some(NoCjkHomophone)  
+[行3469] Some(NoCjkHomophone)  
+[行3469] Some(NoCjkHomophone)  
+[行3469] Some(NoCjkHomophone) .... 
+[行3469] Some(NoCjkHomophone)  
+[行3471] Some(NoCjkHomophone)  
+[行3471] Some(NoCjkHomophone)  
+[行3471] Some(NoCjkHomophone)  
+[行3471] Some(NoCjkHomophone)  
+[行3471] Some(NoCjkHomophone)  
+[行3472] Some(NoCjkHomophone)  
+[行3472] Some(NoCjkHomophone)  
+[行3472] Some(NoCjkHomophone)  
+[行3472] Some(NoCjkHomophone)  
+[行3472] Some(NoCjkHomophone)  
+[行3473] Some(NoCjkHomophone)  
+[行3473] Some(NoCjkHomophone) .... 
+[行3473] Some(NoCjkHomophone)  
+[行3473] Some(NoCjkHomophone)  
+[行3473] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3474] Some(NoCjkHomophone)  
+[行3476] Some(NoCjkHomophone)  
+[行3476] Some(NoCjkHomophone)  
+[行3476] Some(NoCjkHomophone)  
+[行3476] Some(NoCjkHomophone)  
+[行3476] Some(NoCjkHomophone)  
+[行3476] Some(NoCjkHomophone)  
+[行3479] Some(NoCjkHomophone)  
+[行3479] Some(NoCjkHomophone)  
+[行3479] Some(NoCjkHomophone)  
+[行3479] Some(NoCjkHomophone)  
+[行3479] Some(NoCjkHomophone)  
+[行3479] Some(NoCjkHomophone)  
+[行3499] Some(NoCjkHomophone)  
+[行3499] Some(NoCjkHomophone)  
+[行3499] Some(NoCjkHomophone)  
+[行3499] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone) .... 
+[行3505] Some(NoCjkHomophone) .... 
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone) .... 
+[行3505] Some(NoCjkHomophone)  
+[行3505] Some(NoCjkHomophone)  
+[行3521] Some(NoCjkHomophone)  
+[行3521] Some(NoCjkHomophone) .... 
+[行3521] Some(NoCjkHomophone)  
+[行3521] Some(NoCjkHomophone)  
+[行3521] Some(NoCjkHomophone)  
+[行3521] Some(NoCjkHomophone)  
+[行3522] Some(NoCjkHomophone)  
+[行3522] Some(NoCjkHomophone) .... 
+[行3522] Some(NoCjkHomophone)  
+[行3522] Some(NoCjkHomophone)  
+[行3522] Some(NoCjkHomophone)  
+[行3524] Some(NoCjkHomophone)  
+[行3524] Some(NoCjkHomophone) .... 
+[行3524] Some(NoCjkHomophone)  
+[行3524] Some(NoCjkHomophone)  
+[行3524] Some(NoCjkHomophone)  
+[行3525] Some(NoCjkHomophone)  
+[行3525] Some(NoCjkHomophone) .... 
+[行3546] Some(NoCjkHomophone)  
+[行3546] Some(NoCjkHomophone)  
+[行3546] Some(NoCjkHomophone)  
+[行3546] Some(NoCjkHomophone) .... 
+[行3546] Some(NoCjkHomophone)  
+[行3558] Some(NoCjkHomophone) .... 
+[行3558] Some(NoCjkHomophone)  
+[行3558] Some(NoCjkHomophone)  
+[行3562] Some(NoCjkHomophone)  
+[行3562] Some(NoCjkHomophone)  
+[行3562] Some(NoCjkHomophone)  
+[行3562] Some(NoCjkHomophone) , “...... 
+[行3562] Some(NoCjkHomophone)  
+[行3569] Some(NoCjkHomophone) .... 
+[行3571] Some(NoCjkHomophone)  
+[行3571] Some(NoCjkHomophone)  
+[行3571] Some(NoCjkHomophone)  
+[行3571] Some(NoCjkHomophone)  
+[行3571] Some(NoCjkHomophone) .... 
+[行3571] Some(NoCjkHomophone)  
+[行3571] Some(NoCjkHomophone)  
+[行3585] Some(NoCjkHomophone)  
+[行3595] Some(NoCjkHomophone)  
+[行3596] Some(NoCjkHomophone)  “...... 
+[行3596] Some(NoCjkHomophone)  
+[行3596] Some(NoCjkHomophone)  
+[行3601] Some(NoCjkHomophone)  
+[行3601] Some(NoCjkHomophone)  
+[行3601] Some(NoCjkHomophone)  
+[行3601] Some(NoCjkHomophone)  
+[行3601] Some(NoCjkHomophone) , 
+[行3601] Some(NoCjkHomophone)  
+[行3607] Some(NoCjkHomophone)  
+[行3607] Some(NoCjkHomophone) .... 
+[行3607] Some(NoCjkHomophone)  
+[行3607] Some(NoCjkHomophone)  
+[行3607] Some(NoCjkHomophone)  
+[行3607] Some(NoCjkHomophone)  
+[行3607] Some(NoCjkHomophone)  
+[行3616] Some(NoCjkHomophone)  
+[行3631] Some(NoCjkHomophone)  “...... 
+[行3631] Some(NoCjkHomophone)  
+[行3631] Some(NoCjkHomophone)  
+[行3637] Some(NoCjkHomophone)  
+[行3637] Some(NoCjkHomophone) .... 
+[行3637] Some(NoCjkHomophone)  
+[行3637] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3641] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3644] Some(NoCjkHomophone)  
+[行3645] Some(NoCjkHomophone)  
+[行3645] Some(NoCjkHomophone)  
+[行3645] Some(NoCjkHomophone)  
+[行3645] Some(NoCjkHomophone)  
+[行3645] Some(NoCjkHomophone)  
+[行3645] Some(NoCjkHomophone)  
+[行3646] Some(NoCjkHomophone)  
+[行3646] Some(NoCjkHomophone) .... 
+[行3646] Some(NoCjkHomophone)  
+[行3646] Some(NoCjkHomophone)  
+[行3646] Some(NoCjkHomophone)  
+[行3646] Some(NoCjkHomophone)  
+[行3648] Some(NoCjkHomophone)  
+[行3648] Some(NoCjkHomophone)  
+[行3648] Some(NoCjkHomophone)  
+[行3650] Some(NoCjkHomophone) , 
+[行3650] Some(NoCjkHomophone)  
+[行3655] Some(NoCjkHomophone)  
+[行3655] Some(NoCjkHomophone)  
+[行3655] Some(NoCjkHomophone) .... 
+[行3655] Some(NoCjkHomophone)  
+[行3655] Some(NoCjkHomophone)  
+[行3656] Some(NoCjkHomophone)  
+[行3656] Some(NoCjkHomophone)  
+[行3656] Some(NoCjkHomophone) ...... 
+[行3656] Some(NoCjkHomophone)  
+[行3656] Some(NoCjkHomophone)  
+[行3659] Some(NoCjkHomophone) .... 
+[行3660] Some(NoCjkHomophone) .... 
+[行3664] Some(NoCjkHomophone)  
+[行3664] Some(NoCjkHomophone)  
+[行3664] Some(NoCjkHomophone)  
+[行3664] Some(NoCjkHomophone)  
+[行3673] Some(NoCjkHomophone)  
+[行3673] Some(NoCjkHomophone) .... 
+[行3673] Some(NoCjkHomophone)  
+[行3673] Some(NoCjkHomophone) .... 
+[行3673] Some(NoCjkHomophone)  
+[行3673] Some(NoCjkHomophone)  
+[行3673] Some(NoCjkHomophone)  
+[行3673] Some(NoCjkHomophone)  
+[行3674] Some(NoCjkHomophone) .... 
+[行3676] Some(NoCjkHomophone)  
+[行3676] Some(NoCjkHomophone)  
+[行3676] Some(NoCjkHomophone)  
+[行3676] Some(NoCjkHomophone) .... 
+[行3679] Some(NoCjkHomophone)  “...... 
+[行3679] Some(NoCjkHomophone)  
+[行3680] Some(NoCjkHomophone)  
+[行3680] Some(NoCjkHomophone)  
+[行3680] Some(NoCjkHomophone)  
+[行3691] Some(NoCjkHomophone)  
+[行3691] Some(NoCjkHomophone) .... 
+[行3691] Some(NoCjkHomophone)  
+[行3691] Some(NoCjkHomophone)  
+[行3704] Some(NoCjkHomophone)  
+[行3704] Some(NoCjkHomophone) .... 
+[行3704] Some(NoCjkHomophone)  
+[行3705] Some(NoCjkHomophone)  
+[行3705] Some(NoCjkHomophone)  
+[行3705] Some(NoCjkHomophone)  
+[行3705] Some(NoCjkHomophone)  
+[行3737] Some(NoCjkHomophone)  
+[行3737] Some(NoCjkHomophone)  
+[行3737] Some(NoCjkHomophone) .... 
+[行3737] Some(NoCjkHomophone)  
+[行3737] Some(NoCjkHomophone)  
+[行3738] Some(NoCjkHomophone)  
+[行3738] Some(NoCjkHomophone)  
+[行3738] Some(NoCjkHomophone)  
+[行3738] Some(NoCjkHomophone) .... 
+[行3738] Some(NoCjkHomophone)  
+[行3738] Some(NoCjkHomophone)  
+[行3746] Some(NoCjkHomophone) , 
+[行3766] Some(NoCjkHomophone)  
+[行3766] Some(NoCjkHomophone)  
+[行3766] Some(NoCjkHomophone)  
+[行3767] Some(NoCjkHomophone) .... 
+[行3767] Some(NoCjkHomophone)  
+[行3767] Some(NoCjkHomophone)  ** 
+[行3769] Some(NoCjkHomophone)  
+[行3769] Some(NoCjkHomophone) .... 
+[行3769] Some(NoCjkHomophone)  
+[行3772] Some(NoCjkHomophone)  
+[行3772] Some(NoCjkHomophone) .... 
+[行3772] Some(NoCjkHomophone)  
+[行3786] Some(NoCjkHomophone) .... 
+[行3790] Some(NoCjkHomophone) .... 
+[行3791] Some(NoCjkHomophone) , 
+[行3791] Some(NoCjkHomophone)  
+[行3792] Some(NoCjkHomophone)  
+[行3792] Some(NoCjkHomophone)  
+[行3792] Some(NoCjkHomophone)  
+[行3793] Some(NoCjkHomophone)  
+[行3793] Some(NoCjkHomophone)  
+[行3793] Some(NoCjkHomophone) , 
+[行3793] Some(NoCjkHomophone)  
+[行3794] Some(NoCjkHomophone)  
+[行3794] Some(NoCjkHomophone)  
+[行3794] Some(NoCjkHomophone)  
+[行3794] Some(NoCjkHomophone) , 
+[行3794] Some(NoCjkHomophone)  
+[行3795] Some(NoCjkHomophone)  
+[行3795] Some(NoCjkHomophone)  
+[行3795] Some(NoCjkHomophone)  
+[行3795] Some(NoCjkHomophone) .... 
+[行3796] Some(NoCjkHomophone) .... 
+[行3796] Some(NoCjkHomophone)  
+[行3798] Some(NoCjkHomophone) .... 
+[行3798] Some(NoCjkHomophone)  
+[行3798] Some(NoCjkHomophone)  
+[行3801] Some(NoCjkHomophone) .... 
+[行3801] Some(NoCjkHomophone)  
+[行3808] Some(NoCjkHomophone)  “...... 
+[行3808] Some(NoCjkHomophone)  
+[行3808] Some(NoCjkHomophone)  
+[行3808] Some(NoCjkHomophone)  
+[行3811] Some(NoCjkHomophone)  
+[行3811] Some(NoCjkHomophone) , 
+[行3826] Some(NoCjkHomophone)  
+[行3826] Some(NoCjkHomophone)  
+[行3826] Some(NoCjkHomophone) .... 
+[行3826] Some(NoCjkHomophone)  
+[行3826] Some(NoCjkHomophone)  
+[行3826] Some(NoCjkHomophone) ...... 
+[行3826] Some(NoCjkHomophone)  
+[行3829] Some(NoCjkHomophone)  
+[行3829] Some(NoCjkHomophone)  
+[行3829] Some(NoCjkHomophone)  
+[行3833] Some(NoCjkHomophone)  
+[行3833] Some(NoCjkHomophone)  
+[行3833] Some(NoCjkHomophone)  
+[行3833] Some(NoCjkHomophone) .... 
+[行3833] Some(NoCjkHomophone)  
+[行3833] Some(NoCjkHomophone)  
+[行3833] Some(NoCjkHomophone)  
+[行3842] Some(NoCjkHomophone)  
+[行3842] Some(NoCjkHomophone) .... 
+[行3845] Some(NoCjkHomophone)  “嚯, 
+[行3845] Some(NoCjkHomophone)  
+[行3845] Some(NoCjkHomophone)  
+[行3845] Some(NoCjkHomophone)  
+[行3846] Some(NoCjkHomophone)  
+[行3846] Some(NoCjkHomophone) .... 
+[行3846] Some(NoCjkHomophone)  
+[行3846] Some(NoCjkHomophone)  
+[行3846] Some(NoCjkHomophone)  
+[行3849] Some(NoCjkHomophone)  
+[行3849] Some(NoCjkHomophone)  
+[行3849] Some(NoCjkHomophone)  
+[行3849] Some(NoCjkHomophone)  
+[行3849] Some(NoCjkHomophone)  
+[行3849] Some(NoCjkHomophone)  
+[行3850] Some(NoCjkHomophone)  
+[行3850] Some(NoCjkHomophone)  
+[行3850] Some(NoCjkHomophone)  
+[行3850] Some(NoCjkHomophone)  
+[行3850] Some(NoCjkHomophone)  
+[行3850] Some(NoCjkHomophone)  
+[行3859] Some(NoCjkHomophone)  
+[行3859] Some(NoCjkHomophone)  
+[行3859] Some(NoCjkHomophone)  
+[行3859] Some(NoCjkHomophone)  
+[行3859] Some(NoCjkHomophone)  
+[行3871] Some(NoCjkHomophone)  
+[行3873] Some(NoCjkHomophone)  
+[行3876] Some(NoCjkHomophone)  
+[行3876] Some(NoCjkHomophone)  
+[行3876] Some(NoCjkHomophone)  
+[行3876] Some(NoCjkHomophone)  
+[行3876] Some(NoCjkHomophone) .... 
+[行3876] Some(NoCjkHomophone)  
+[行3876] Some(NoCjkHomophone)  
+
+== 人工队列（Tier C，共 215 处）==
+[行71] .. 是
+[行83] 事...... 
+[行95] 事物. 
+[行115] , 就已
+[行115] 拔起, 
+[行148] 伊丝, 
+[行163] 一拂, 
+[行187] .. 死
+[行188] , 一溜
+[行239] 一把. 
+[行240] 事. 一
+[行242] 伊丝: 
+[行255] 事...... 
+[行269] 勿躁. 
+[行307] 事物, 
+[行321] 是是, 
+[行330] 一闪而逝, 
+[行340] 伊丝, 
+[行342] ! 是! 
+[行344] 伊丝, 
+[行417] , 一气
+[行418] .. 无
+[行425] 意儿, 
+[行436] 一切, 
+[行437] 疑, 一切疑
+[行470] , 而是
+[行542] 吧 ~ 
+[行604] 巴...... 
+[行605] 翼, 刺溜
+[行607] , 四
+[行671] 是, 
+[行671] 一凛, 
+[行688] 舞, 一
+[行713] , 一把
+[行718] , 而是
+[行727] .. 就
+[行744] 气氛. 
+[行765] 吧 ~ 
+[行770]  ~”武
+[行780] 一提, 
+[行780]  ~”武
+[行784]  ~”武
+[行809] 勿躁, 
+[行865] 是事实, 
+[行893] 灵, 四
+[行917] 气, 一
+[行939]  ~”“是! 一切就
+[行948] 是吧? 
+[行955] , 死死
+[行972] 铃, 起!”
+[行988] , 示意
+[行991] 丝, 
+[行1040] , 一把
+[行1051] 吧, 
+[行1065] , 而是
+[行1082] 弃吧, 就
+[行1085] 灵...... 
+[行1093] , 另一
+[行1098] , 另一
+[行1101] , 意气
+[行1101] , “久
+[行1103] 灵, 就
+[行1165] 气, 
+[行1173] 吧...... 
+[行1177] , 示意
+[行1227] 一把, 
+[行1227] 把. 
+[行1230] 死物, 
+[行1235]  “把一
+[行1256] 丝 · 
+[行1270] , 一把
+[行1272] 意. 无
+[行1283] 已久, 
+[行1301] 吧?! 
+[行1321] 物, 是
+[行1331] .. 奇
+[行1385] 吧, 
+[行1422] 思议, 
+[行1429] 斯 · 
+[行1437] 丝 · 
+[行1442] ?! 就
+[行1443] 意儿?! 
+[行1445] 意儿? 
+[行1464] 巴, 叹起气
+[行1491] 死...... 
+[行1569]  “无聊, 三
+[行1584] , 一把
+[行1589] 丝, 一
+[行1618]  呜呜呜, 
+[行1619] 吧.”“呜呜! 
+[行1622]  “呜呜...... 
+[行1629] ”“呜呜 ~ 
+[行1661] 意儿, 
+[行1681] , 而是
+[行1693] , 物是
+[行1738] 是是, 
+[行1738] 一把, 
+[行1748] , 一把
+[行1749] 意, 伊
+[行1753] 灵, 留
+[行1782] .. 是
+[行1814] , 死死
+[行1814] 丝, 一
+[行1827] 吧, 伊
+[行1887] 月以
+[行1895] 山...... 
+[行1920] , 另一
+[行1921] , 散
+[行1978] , 是一
+[行2034] 起尾巴, 
+[行2040] 武器, 
+[行2055] 死! 呜呜呜...... 
+[行2057] , 死死
+[行2071] 一切, 
+[行2074] , 而是
+[行2079] , 一把
+[行2083] 一闪, 
+[行2085] , 另一
+[行2109] .. 就
+[行2126] 三把, 
+[行2140] 意, 一
+[行2140] , 另一
+[行2149] 吧, 就
+[行2215] 吧...... 
+[行2262] , 就已
+[行2286] ! 吾一
+[行2299] , 以一
+[行2338] 越久, 
+[行2360]  其实是
+[行2362] , 示意
+[行2366] 丝 · 
+[行2400] .. 是
+[行2402] , 伊
+[行2412] 异议, 
+[行2434] 衣领, 
+[行2437]  ~”“呜
+[行2437] 起, 一
+[行2448] 意儿? 
+[行2462]  “呜呜...... 
+[行2527]  “呜 ~ 
+[行2532] 斯”, 
+[行2532] 丝 · 
+[行2536] ! 呜呜呜...... 
+[行2560] , 另
+[行2590] 丝, 是伊
+[行2592] 起”, 
+[行2594] 思议, 
+[行2612] 事, 就
+[行2617] 一躬, 
+[行2619] 吧.”“是, 
+[行2661]  “呜.
+[行2672]  ~”意
+[行2749] 是, 伊
+[行2766] 三二一, 
+[行2771] ...... 呜!”
+[行2782]  ~ 就
+[行2837] 死吧, 
+[行2860] ?! 是
+[行2869] 一提, 
+[行2882] 吧...... 
+[行2936]  呜...... 
+[行2999] 一切, 
+[行3038] 一蹲, 
+[行3040]  “呜呜呜 ~ 
+[行3068] , 一溜
+[行3070] 吧, 就一
+[行3081] 一切, 
+[行3103] 事?! 
+[行3104] 气...... 
+[行3108]  “呜呜唔...... 
+[行3164] 气恼, 
+[行3169] , 一溜
+[行3226]  “呜呜呜 ~ 
+[行3260] 是...... 
+[行3281] 无聊, 
+[行3305] 丝 · 
+[行3320] 零, 
+[行3352]  “吾, 吾
+[行3410] , 而是
+[行3430] , 而是
+[行3438] 无一物.....
+[行3450] 事务, 
+[行3454] , 另一
+[行3462] 吧?”“...... 
+[行3471] , 提起
+[行3472] .. 就
+[行3472] 吧.”“是, 
+[行3474] 丝 · 
+[行3474] 尔...... 
+[行3476] .”“是, 
+[行3479] 一拂, 屋
+[行3499] , 陆陆
+[行3505]  “呜...... 
+[行3538] , 就把
+[行3585] 武器, 
+[行3592] 一蹙, 
+[行3595] , 冷意
+[行3616] , 是一
+[行3641]  ~ 呜呜呜
+[行3644] , 死死
+[行3645] 起, 一
+[行3648]  “...... 起
+[行3664] 意, 就
+[行3680] 死吧! 
+[行3705] 笼...... 
+[行3766] .. 伊
+[行3792] 一月, 
+[行3796] 久...... 
+[行3829] 物...... 
+[行3845] , 尾巴
+[行3849] 是吧, 
+[行3850] 就...... 
+[行3859]  ~”“吧唧吧
+[行3871] 疑...... 
+[行3873] , 单是
+
+== 学习增量 ==
+本次新增计数条目: 0；转正(≥2): 0
+
+== 画像摘要 ==
+总行数: 3897
+总码点: 188794
+删除处数: 0
+删除码点: 0
+删除占比: 0.0000%
