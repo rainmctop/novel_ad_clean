@@ -43,16 +43,49 @@ fn in_ranges(cp: u32, ranges: &[(u32, u32)]) -> bool {
     false
 }
 
+/// 默认区间对应的精确 UTF-8 字节模式；只用于避免普通文本的逐码点二分预检。
+fn contains_default_invisible(text: &str) -> bool {
+    let b = text.as_bytes();
+    for i in 0..b.len() {
+        let hit = match b[i] {
+            0xC2 => b.get(i + 1) == Some(&0xAD),
+            0xCC => b.get(i + 1).is_some_and(|&v| (0x80..=0xBF).contains(&v)),
+            // 保持现有二分表行为：嵌套的 034F 区间使其实际仅命中 0300–034F。
+            0xCD => b.get(i + 1).is_some_and(|&v| (0x80..=0x8F).contains(&v)),
+            0xE2 => {
+                matches!(b.get(i + 1..i + 3), Some([0x80, 0x8B..=0x8F | 0xAA..=0xAE]))
+                    || matches!(b.get(i + 1..i + 3), Some([0x81, 0xA0..=0xA4]))
+            }
+            0xE3 => matches!(b.get(i + 1..i + 3), Some([0x80, 0xAA..=0xAF])),
+            0xEF => {
+                matches!(b.get(i + 1..i + 3), Some([0xB8, 0x80..=0x8F]))
+                    || b.get(i + 1..i + 3) == Some(&[0xBB, 0xBF])
+            }
+            0xF3 => {
+                matches!(b.get(i + 1..i + 4), Some([0xA0, 0x80..=0x81, _]))
+            }
+            _ => false,
+        };
+        if hit {
+            return true;
+        }
+    }
+    false
+}
+
 /// 就地清除隐形字符，返回清除数量。`cfg.strip_invisible=false` 时直接返回 0。
 pub fn strip_invisible(text: &mut String, cfg: &CorpusConfig) -> u64 {
     if !cfg.strip_invisible {
         return 0;
     }
     // 单遍过滤：无隐形字符时不重建（零改写）。
-    if !text
-        .chars()
-        .any(|c| in_ranges(c as u32, &cfg.zero_width_ranges))
-    {
+    let found = if cfg.zero_width_ranges == INVISIBLE_RANGES {
+        contains_default_invisible(text)
+    } else {
+        text.chars()
+            .any(|c| in_ranges(c as u32, &cfg.zero_width_ranges))
+    };
+    if !found {
         return 0;
     }
     let mut out = String::with_capacity(text.len());
@@ -79,6 +112,21 @@ mod tests {
         assert!(is_invisible(0x00AD), "软连字符");
         assert!(!is_invisible('中' as u32));
         assert!(!is_invisible(' ' as u32));
+    }
+
+    #[test]
+    fn default_byte_precheck_matches_every_scalar() {
+        let mut buf = [0u8; 4];
+        for cp in 0..=0x10FFFF {
+            if let Some(c) = char::from_u32(cp) {
+                let text = c.encode_utf8(&mut buf);
+                assert_eq!(
+                    contains_default_invisible(text),
+                    is_invisible(cp),
+                    "码点 U+{cp:04X} 的默认字节预检不一致"
+                );
+            }
+        }
     }
 
     #[test]

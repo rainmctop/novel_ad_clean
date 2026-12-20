@@ -15,11 +15,12 @@ pub mod review;
 
 pub use contrib::is_strong;
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 use crate::arbiter::gate1::{self, ProtectHit, ProtectReason};
 use crate::assets::Assets;
-use crate::config::ScoreConfig;
+use crate::config::{AnnotateConfig, ScoreConfig};
 use crate::corpus::shadow::{Class, Sch};
 use crate::engine::{CharContrib, Engine, EngineOut, LineCtx, RegexHit};
 use crate::profile::Profile;
@@ -76,10 +77,16 @@ pub struct ScoreEngine {
     pub threshold: f32,
     /// 计分配置。
     pub cfg: ScoreConfig,
+    /// 边界配置。
+    pub annotate_cfg: AnnotateConfig,
     /// 是否启用空白族（`WHITESPACE_MATCH_ENABLE`，默认开）。
     pub enable_whitespace: bool,
-    /// 白名单群号（§2.3 A 分支）；默认空 → A 分支恒 false，只靠 B 分支。
+    /// 白名单群号（§2.3 A 分支）；默认空 → A 分支恒 false，只靠 B/C 分支。
     pub whitelist: HashSet<String>,
+    /// Pass A 与正式扫描共享的计分缓存；正式处理到该行时取走，避免双扫。
+    basic_cache: RefCell<Vec<Option<BasicScore>>>,
+    family_scratch: RefCell<families::FamilyScratch>,
+    candidate_scratch: RefCell<candidates::CandidateScratch>,
 }
 
 impl Default for ScoreEngine {
@@ -88,21 +95,158 @@ impl Default for ScoreEngine {
             require_regex: false,
             threshold: SUSPECT_THRESHOLD,
             cfg: ScoreConfig::default(),
+            annotate_cfg: AnnotateConfig::default(),
             enable_whitespace: true,
             whitelist: HashSet::new(),
+            basic_cache: RefCell::new(Vec::new()),
+            family_scratch: RefCell::new(families::FamilyScratch::default()),
+            candidate_scratch: RefCell::new(candidates::CandidateScratch::default()),
         }
     }
 }
 
+pub(crate) struct BasicScore {
+    pub detail: ScoreDetail,
+    pub regions: Vec<(usize, usize)>,
+    pub region_mask: Vec<bool>,
+    pub strong_total: u32,
+    pub foreign_total: u32,
+}
+
+/// 唯一计分实现；Pass A 与候选管线共用，禁止复制第二套权重/正则逻辑。
+pub(crate) fn score_basic(
+    chars: &[Sch],
+    sig: Class,
+    cfg: &ScoreConfig,
+    enable_whitespace: bool,
+    totals: Option<(u32, u32)>,
+    scratch: &mut families::FamilyScratch,
+) -> BasicScore {
+    let n = chars.len();
+    let (strong_total, foreign_total) = totals.unwrap_or_else(|| {
+        chars.iter().fold((0u32, 0u32), |(strong, foreign), sch| {
+            (
+                strong + u32::from(sch.cls.contains(Class::STRONG)),
+                foreign + u32::from(sch.cls.contains(Class::FOREIGN)),
+            )
+        })
+    });
+    let mut regex_hits: Vec<RegexHit> = Vec::new();
+    families::scan_all_with_scratch(chars, false, enable_whitespace, &mut regex_hits, scratch);
+
+    if sig.contains(Class::EXOTIC) && chars.iter().any(|s| s.folded != 0) {
+        let mut skel: Vec<RegexHit> = Vec::new();
+        families::scan_all_with_scratch(chars, true, enable_whitespace, &mut skel, scratch);
+        for mut h in skel {
+            let s = h.start as usize;
+            let e = (h.end as usize).min(n);
+            if (s..e).any(|i| chars[i].folded != 0) {
+                h.via_skeleton = true;
+                regex_hits.push(h);
+            }
+        }
+    }
+
+    let mut region_mask = if regex_hits.is_empty() {
+        Vec::new()
+    } else {
+        vec![false; n]
+    };
+    let mut regions: Vec<(usize, usize)> = Vec::new();
+    for h in &regex_hits {
+        let s = (h.start as usize).min(n);
+        let e = (h.end as usize).min(n);
+        regions.push((s, e));
+        for m in region_mask.iter_mut().take(e).skip(s) {
+            *m = true;
+        }
+    }
+
+    let contribution_classes = Class::STRONG | Class::PLAIN_NUMERAL | Class::EDGE_PUNCT;
+    let has_contribution = if sig.is_empty() && !chars.is_empty() {
+        chars
+            .iter()
+            .any(|sch| sch.cls.intersects(contribution_classes))
+    } else {
+        sig.intersects(contribution_classes)
+    };
+    let c_out = if has_contribution {
+        contrib::char_contributions(chars, &region_mask, cfg)
+    } else {
+        contrib::ContribOut::default()
+    };
+    let regex_pts = regex_hits.iter().map(|h| h.points as f32).sum();
+    let score = regex_pts + c_out.char_pts + c_out.plain_pts + c_out.punct_pts;
+    BasicScore {
+        detail: ScoreDetail {
+            score,
+            regex_hits,
+            char_hits: c_out.char_contrib,
+            regex_pts,
+            char_pts: c_out.char_pts,
+            plain_pts: c_out.plain_pts,
+            punct_pts: c_out.punct_pts,
+        },
+        regions,
+        region_mask,
+        strong_total,
+        foreign_total,
+    }
+}
+
 impl ScoreEngine {
+    pub(crate) fn with_basic<R>(
+        &self,
+        ctx: &LineCtx<'_>,
+        totals: (u32, u32),
+        f: impl FnOnce(&BasicScore) -> R,
+    ) -> R {
+        let idx = ctx.no as usize;
+        let mut cache = self.basic_cache.borrow_mut();
+        if cache.len() <= idx {
+            cache.resize_with(idx + 1, || None);
+        }
+        if cache[idx].is_none() {
+            cache[idx] = Some(score_basic(
+                ctx.chars,
+                ctx.sig,
+                &self.cfg,
+                self.enable_whitespace,
+                Some(totals),
+                &mut self.family_scratch.borrow_mut(),
+            ));
+        }
+        f(cache[idx].as_ref().expect("basic score inserted"))
+    }
+
+    fn take_basic(&self, ctx: &LineCtx<'_>) -> BasicScore {
+        let idx = ctx.no as usize;
+        if let Some(basic) = self
+            .basic_cache
+            .borrow_mut()
+            .get_mut(idx)
+            .and_then(Option::take)
+        {
+            return basic;
+        }
+        score_basic(
+            ctx.chars,
+            ctx.sig,
+            &self.cfg,
+            self.enable_whitespace,
+            None,
+            &mut self.family_scratch.borrow_mut(),
+        )
+    }
+
     /// 单行计分（`score_line_detail` 的 Rust 移植）。
-    pub fn score_line(&self, ctx: &LineCtx<'_>) -> ScoreOut {
+    pub fn score_line(&self, ctx: &LineCtx<'_>, assets: &Assets, profile: &Profile) -> ScoreOut {
         let cfg = &self.cfg;
         let chars = ctx.chars;
         let n = chars.len();
 
         // ---- Gate1 行级豁免：整行跳过 ----
-        let g1 = gate1::run_gate1(ctx.text, chars);
+        let g1 = gate1::run_gate1_with_sig(ctx.text, chars, ctx.sig);
         if g1.line_exempt {
             let mut protected = vec![ProtectHit {
                 start: 0,
@@ -117,52 +261,27 @@ impl ScoreEngine {
             };
         }
 
-        // ---- 1. 正则族扫描（直接吃 `&[Sch]`，原形）----
-        let mut regex_hits: Vec<RegexHit> = Vec::new();
-        families::scan_all(chars, false, self.enable_whitespace, &mut regex_hits);
-
-        // ---- 1b. 骨架折叠单遍重扫（命中须覆盖至少一个被折叠位）----
-        if chars.iter().any(|s| s.folded != 0) {
-            let mut skel: Vec<RegexHit> = Vec::new();
-            families::scan_all(chars, true, self.enable_whitespace, &mut skel);
-            for mut h in skel {
-                let s = h.start as usize;
-                let e = (h.end as usize).min(n);
-                if (s..e).any(|i| chars[i].folded != 0) {
-                    h.via_skeleton = true;
-                    regex_hits.push(h);
-                }
-            }
-        }
-
-        // ---- 2. region_mask + regions ----
-        let mut region_mask = vec![false; n];
-        let mut regions: Vec<(usize, usize)> = Vec::new();
-        for h in &regex_hits {
-            let s = (h.start as usize).min(n);
-            let e = (h.end as usize).min(n);
-            regions.push((s, e));
-            for m in region_mask.iter_mut().take(e).skip(s) {
-                *m = true;
-            }
-        }
-
-        // ---- 3. 字符贡献（每字全行只计一次，正则区间内跳过）----
-        let c_out = contrib::char_contributions(chars, &region_mask, cfg);
-
-        // ---- 4. 正则计分 ----
-        let mut regex_pts = 0.0f32;
-        for h in &regex_hits {
-            regex_pts += h.points as f32;
-        }
-
-        let char_pts = c_out.char_pts;
-        let plain_pts = c_out.plain_pts;
-        let punct_pts = c_out.punct_pts;
-        let score = regex_pts + char_pts + plain_pts + punct_pts;
+        let basic = self.take_basic(ctx);
+        let score = basic.detail.score;
+        let has_regex = !basic.detail.regex_hits.is_empty();
+        let BasicScore {
+            detail,
+            regions,
+            region_mask,
+            strong_total,
+            foreign_total,
+        } = basic;
 
         // ---- 5. 候选枚举 + Gate1 候选保护 ----
-        let raw_cands = candidates::enumerate_candidates(chars, &regions, &region_mask, cfg);
+        let raw_cands = candidates::enumerate_candidates_with_scratch(
+            chars,
+            &regions,
+            &region_mask,
+            cfg,
+            strong_total,
+            foreign_total,
+            &mut self.candidate_scratch.borrow_mut(),
+        );
         let raw_candidate_spans: Vec<Span> = raw_cands
             .iter()
             .map(|&(s, e)| span_of(chars, s as usize, e as usize))
@@ -188,12 +307,19 @@ impl ScoreEngine {
             // 内嵌的纯 ASCII 子串整体否决，应交最小复核 + 加固闸门裁决。
             let homo = gate1::cjk_homophone_count(chars, cs, ce);
             let has_brand = chars[cs..ce].iter().any(|s| s.cls.contains(Class::BRAND));
-            let veto = span_marks.iter().find(|&&(s, e, reason)| {
-                (cs as u32) < e
-                    && (ce as u32) > s
-                    && !(reason == ProtectReason::PureAscii && (homo >= 3 || has_brand))
-            });
-            if let Some(&(_, _, reason)) = veto {
+            let veto_reason = if homo == 0 && !has_brand {
+                Some(ProtectReason::NoCjkHomophone)
+            } else {
+                span_marks
+                    .iter()
+                    .find(|&&(s, e, reason)| {
+                        (cs as u32) < e
+                            && (ce as u32) > s
+                            && !(reason == ProtectReason::PureAscii && (homo >= 3 || has_brand))
+                    })
+                    .map(|&(_, _, reason)| reason)
+            };
+            if let Some(reason) = veto_reason {
                 protected.push(ProtectHit {
                     start: cs as u32,
                     end: ce as u32,
@@ -204,15 +330,25 @@ impl ScoreEngine {
             cand_spans.push(span_of(chars, cs, ce));
         }
 
-        // ---- 5b. 最小复核（P2.5）----
-        // 复核先行：收缩 + 强字/长度复核，丢弃垃圾候选（如单空格正则区），
-        // 避免其被误标为 Protected。
+        // ---- 5b. Annotate：收缩复核 → 扩展/尾吸收 → 合并/region 兜底 ----
         let survivor_pairs: Vec<(usize, usize)> = cand_spans
             .iter()
             .map(|s| (s.start as usize, s.end as usize))
             .collect();
-        let (kept, rejects) =
-            review::review_spans(chars, &survivor_pairs, &region_mask, &regions, REJECTS_MAX);
+        let annotated = crate::engine::annotate::annotate_spans(
+            chars,
+            &survivor_pairs,
+            &region_mask,
+            &regions,
+            crate::engine::annotate::AnnotateCtx {
+                assets,
+                profile,
+                cfg: &self.annotate_cfg,
+            },
+            REJECTS_MAX,
+        );
+        let kept = annotated.spans;
+        let rejects = annotated.rejects;
 
         // ---- 5c. 候选级保护 + 加固闸门（§2.3）----
         let mut final_spans: Vec<Span> = Vec::with_capacity(kept.len());
@@ -229,31 +365,25 @@ impl ScoreEngine {
                 });
                 continue;
             }
+            // 能到这里即已从 Gate1 候选保护与 `check_candidate` 幸存，满足 C 分支的
+            // `!protected`；不得再把已豁免的内部 PureAscii 子区间当作整段保护。
             let (tier, _sig) = review::gate(chars, r.ns, r.ne, &self.whitelist);
-            if tier == Tier::B {
+            if matches!(tier, Tier::A | Tier::B) {
                 final_spans.push(span_of(chars, r.ns, r.ne));
             } else {
-                // 非 B（Tier::C）：降为人工队列，不计入 final_spans。
+                // 其余（Tier::C）：降为人工队列，不计入 final_spans。
                 tier_c_count += 1;
             }
         }
 
-        let suspect = if self.require_regex && regex_hits.is_empty() {
+        let suspect = if self.require_regex && !has_regex {
             false
         } else {
             score >= self.threshold
         };
 
         ScoreOut {
-            detail: ScoreDetail {
-                score,
-                regex_hits,
-                char_hits: c_out.char_contrib,
-                regex_pts,
-                char_pts,
-                plain_pts,
-                punct_pts,
-            },
+            detail,
             regions: regions
                 .into_iter()
                 .map(|(s, e)| span_of(chars, s, e))
@@ -262,7 +392,7 @@ impl ScoreEngine {
             candidates: cand_spans,
             final_spans,
             tier_c_count,
-            protected: merge_protected(protected),
+            protected: gate1::merge_maximal(protected),
             rejects,
             suspect,
         }
@@ -274,8 +404,8 @@ impl Engine for ScoreEngine {
         "score"
     }
 
-    fn run(&mut self, ctx: &LineCtx<'_>, _assets: &Assets, _profile: &Profile) -> EngineOut {
-        let out = self.score_line(ctx);
+    fn run(&mut self, ctx: &LineCtx<'_>, assets: &Assets, profile: &Profile) -> EngineOut {
+        let out = self.score_line(ctx, assets, profile);
         let mut eo = EngineOut {
             candidates: out.candidates,
             ..Default::default()
@@ -309,52 +439,6 @@ fn span_of(chars: &[Sch], s: usize, e: usize) -> Span {
     Span::new(s as u32, e as u32, text)
 }
 
-/// Gate1 输出**极大区间**去重：同类（同 `reason`）重叠或相邻的保护区间合并为一条。
-///
-/// 滑窗逐位登记（尤其 `EmoticonMirror`）会产生大量重叠命中，此处收敛为极大区间。
-fn merge_protected(mut v: Vec<ProtectHit>) -> Vec<ProtectHit> {
-    // 先按 (reason, start, end) 排序：同 reason 相邻，便于单遍合并。
-    v.sort_by(|a, b| {
-        reason_rank(a.reason)
-            .cmp(&reason_rank(b.reason))
-            .then(a.start.cmp(&b.start))
-            .then(a.end.cmp(&b.end))
-    });
-    let mut out: Vec<ProtectHit> = Vec::with_capacity(v.len());
-    for h in v {
-        if let Some(last) = out.last_mut() {
-            // 同 reason（排序后必相邻）且重叠/相邻 → 合并。
-            if last.reason == h.reason && h.start <= last.end {
-                last.end = last.end.max(h.end);
-                continue;
-            }
-        }
-        out.push(h);
-    }
-    out
-}
-
-/// `ProtectReason` 稳定排序键。
-#[inline]
-fn reason_rank(r: ProtectReason) -> u8 {
-    match r {
-        ProtectReason::LineExempt => 0,
-        ProtectReason::VersionNumber => 1,
-        ProtectReason::Measurement => 2,
-        ProtectReason::DatePlaceholder => 3,
-        ProtectReason::ItemCount => 4,
-        ProtectReason::PureAscii => 5,
-        ProtectReason::MathFormula => 6,
-        ProtectReason::Japanese => 7,
-        ProtectReason::Honorific => 8,
-        ProtectReason::RomanLabel => 9,
-        ProtectReason::EmoticonParen => 10,
-        ProtectReason::EmoticonMirror => 11,
-        ProtectReason::EmoticonGrammar => 12,
-        ProtectReason::NoCjkHomophone => 13,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,7 +461,7 @@ mod tests {
         let sh = Shadow::build(text, &tables());
         let eng = ScoreEngine::default();
         let ctx = line_ctx(text, &sh.chars);
-        let out = eng.score_line(&ctx);
+        let out = eng.score_line(&ctx, &Assets::default(), &Profile::default());
         assert!(out.candidates.is_empty(), "干净正文不应有候选");
     }
 
@@ -387,7 +471,7 @@ mod tests {
         let sh = Shadow::build(text, &tables());
         let eng = ScoreEngine::default();
         let ctx = line_ctx(text, &sh.chars);
-        let out = eng.score_line(&ctx);
+        let out = eng.score_line(&ctx, &Assets::default(), &Profile::default());
         assert!(out.candidates.is_empty(), "颜文字不应有未保护候选");
     }
 
@@ -397,7 +481,31 @@ mod tests {
         let sh = Shadow::build(text, &tables());
         let eng = ScoreEngine::default();
         let ctx = line_ctx(text, &sh.chars);
-        let out = eng.score_line(&ctx);
+        let out = eng.score_line(&ctx, &Assets::default(), &Profile::default());
         assert!(out.candidates.is_empty(), "版本行不应有未保护候选");
+    }
+
+    #[test]
+    fn segment_zero_homophone_is_rejected_before_review() {
+        let text = "①②③④⑤⑥⑦⑧";
+        let sh = Shadow::build(text, &tables());
+        let out = ScoreEngine::default().score_line(
+            &line_ctx(text, &sh.chars),
+            &Assets::default(),
+            &Profile::default(),
+        );
+        assert!(out.final_spans.is_empty());
+        assert!(out
+            .protected
+            .iter()
+            .any(|p| { p.reason == ProtectReason::NoCjkHomophone && p.start == 0 && p.end == 8 }));
+        for (i, a) in out.protected.iter().enumerate() {
+            for b in out.protected.iter().skip(i + 1) {
+                assert!(
+                    !(a.start <= b.start && a.end >= b.end || b.start <= a.start && b.end >= a.end),
+                    "保护区间不得互相包含: {a:?} / {b:?}"
+                );
+            }
+        }
     }
 }

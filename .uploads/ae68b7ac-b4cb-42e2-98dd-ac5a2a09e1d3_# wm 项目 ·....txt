@@ -1,0 +1,498 @@
+# wm 项目 · P2.7 → P3 交接任务书（无历史上下文，全文自包含）
+
+## 0. 角色与铁律
+
+你是本项目 Rust 实现工程师。本轮目标：**完成金标准 fixture + 实现 P3 边界引擎**。
+
+1. **禁止无终端实录的结论**。任何"已通过/已达标"必须附真实 `cargo` / `wm scan` 输出。
+2. **第一步必须环境核查与基线复现**，不信任本文档中的任何数字，全部实测覆盖。
+3. **硬门禁破线立即回退**：干净书 `final_spans > 0` 时回退当前改动并上报差异行。
+4. **禁止为凑指标放宽阈值**。召回不足时输出未召回样本，等待裁决。
+5. **单一算法权威 = 仓库内 `ad_scan.py`**。移植逐行对照，不凭记忆改写。
+6. **先诊断后动手**：每个子任务先抽样 20 条实证根因，再写代码。
+
+---
+
+## 1. 环境核查（第一步，必做，不许跳过）
+
+```bash
+git rev-parse --show-toplevel          # 确认 git 根
+git log --oneline -8                   # 确认最近提交（应有 900d90a）
+git status --short                     # 确认工作树是否干净
+ls -la .github/workflows/              # CI 必须在 git 根的 .github 下
+cargo --version || (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y)
+```
+
+然后实测并记录：
+
+```bash
+cargo build --workspace --release --locked
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+wc -l crates/wm-assets/data/whitelist.txt      # 确认白名单是否已填（应为 29 行）
+wc -l crates/wm-assets/data/supp.tsv 2>/dev/null || echo "supp.tsv 不存在"
+./target/release/wm scan corpus/clean_qixueji.txt --json /tmp/clean.json
+./target/release/wm scan corpus/dense_xianjian.txt --json /tmp/dense.json
+./target/release/wm scan corpus/tech_fanpai.txt  --json /tmp/tech.json
+```
+
+**若 `whitelist.txt` 不是 29 行 / `supp.tsv` 缺失**，说明前序 S1/S2 未落地，先按 §7 补齐再继续。
+
+---
+
+## 2. 项目上下文
+
+### 2.1 结构
+
+```
+<git root>/
+├── .github/workflows/ci.yml        # lint / build-test 三平台 / features / wasm / msrv
+├── wm/  (或直接是根，以实测为准)
+│   ├── Cargo.toml                  # workspace
+│   ├── crates/
+│   │   ├── wm-core/src/
+│   │   │   ├── config/             # 全部魔数集中，Default 已实现
+│   │   │   ├── index/              # 码点↔字节↔UTF16 四向换算，已实现
+│   │   │   ├── corpus/{bmp,shadow,line,invisible,detect}.rs   # 已实现
+│   │   │   ├── assets/{provider,fingerprint}.rs               # 已实现
+│   │   │   ├── engine/score/{mod,families,contrib,candidates,review}.rs  # 已实现
+│   │   │   ├── engine/annotate/    # ★ 本轮主战场，当前为空壳
+│   │   │   ├── engine/decode/      # 白名单匹配已实现
+│   │   │   ├── arbiter/{mod,gate1,dims}.rs   # Gate1 已实现
+│   │   │   ├── profile/{pass_a,cohesion}.rs  # ★ 凝聚度可能是 todo!()
+│   │   │   ├── router/ learn/ report/ host.rs
+│   │   ├── wm-assets/data/{cutoff.txt,homo.tsv,supp.tsv,fold.tsv,phrases.toml,whitelist.txt}
+│   │   ├── wm-adapters/wm-cli/     # wm scan 子命令
+│   │   ├── wm-testkit/  wm-automation/
+│   ├── tools/{recall_check.py,recall_report.py,extract_fixtures.py,recall_buckets.*}
+│   ├── corpus/                     # 本地全书，已 gitignore
+│   └── tests/fixtures/             # 入 git，CI 跑
+```
+
+### 2.2 架构（三引擎正交，不得越界）
+
+| 引擎 | 只回答 | 绝不做 |
+|---|---|---|
+| decode | 能否解出已知群号 | 不定边界 |
+| score | 这行像不像广告 | 不执行删除 |
+| **annotate** | **广告准确起止在哪** | **不发起判定**（有否决权，无发起权） |
+
+路由：`R1 硬豁免 → R2 行签名粗筛 → R3 引擎分流 → R4 仲裁分级 A/B/C/P`
+
+### 2.3 已冻结契约（不得改动）
+
+```rust
+// Class 调色板压缩：公开 Class(pub u32) 不变，BMP 存索引
+pub struct BmpTables {
+    class_idx: Box<[u8; 65536]>,   // 索引
+    palette:   Vec<Class>,         // ≤256 去重组合（实测 18）
+    digit:     Box<[u8; 65536]>,   // (st<<4)|v，0xFF=非数字
+    fold_map:  Box<[u8; 65536]>,   // 0=不折叠，1..26=a..z
+    supp:      HashMap<char, SuppEntry>,   // >U+FFFF 兜底
+}
+// Arbiter 显式传 ctx
+fn judge(&mut self, ctx: &LineCtx<'_>, span: Span, ev: &Evidence, profile: &Profile) -> Verdict;
+```
+索引规范单位 = **码点**；`Sch.byte` 存原文字节偏移；增补平面（𝝇𐌍Ꮕᖇ𝛴）必须正确。
+
+### 2.4 上一轮实测基线（须自行复现覆盖）
+
+| 指标 | 值 |
+|---|---|
+| clean `final_spans` | 0 ✅ |
+| dense 长片段召回（len≥8, IoU≥0.8） | 546/898 = 60.80% ❌ |
+| dense / tech 全管线 | 283ms / 368ms（tech 超 300ms）❌ |
+| clippy / tests | 0 warning / 66 passed ✅ |
+
+---
+
+## 3. S5.1 四桶分解结论（本轮的立论基础）
+
+对 dense report 中 `len≥8 且 IoU<0.8` 的 350 条：
+
+| 桶 | 判据 | 计数 | 归属 |
+|---|---|---|---|
+| **B1 真缺口** | 无任何 candidate 与 report span 相交 | **1** | 可忽略 |
+| **B2a 我方过吞** | candidate ⊃ report span | **53** | P3 词组收缩 |
+| **B2b 我方过窄/分裂** | candidate ⊂ report span，或多 candidate 拼合才覆盖 | **259** | **P3 扩展+尾吸收+合并** |
+| **B2c 部分重叠** | 相交但互不包含 | **37** | P3 双向精修 |
+| B3 分母污染·过吞 | report span 首尾 ∈ CUTOFF_SET | 0 | — |
+| B4 分母污染·过分裂 | ≥2 report 条目落在同一 candidate | 0 | — |
+
+**裁决**：召回缺口 ≈ 100% 是边界问题。**不要再动枚举阈值 / 白名单 / Gate 门槛来提召回**。全力实现 P3 annotate。
+
+---
+
+## 4. 任务 A：完成金标准 fixture（门禁基础，先做）
+
+### A.1 正样本 `tests/fixtures/golden_wm.jsonl`
+
+从 dense + tech report 自动筛选，**全部满足**：
+1. `eff_len ≥ 8`
+2. `cjk_homophone_count ≥ 4`（严格：只数 U+4E00..9FFF 且 ∈ CORE∪SUPP 的**汉字**，符号/编码数字不计）
+3. 含 ≥1 个编码数字/罗马字形/非 ASCII 异体字母 **或** 数字流命中白名单
+4. 不命中任何 Gate1 FP 模式
+5. 首尾字符 ∉ `CUTOFF_SET`
+
+目标 ≥100 条。字段：`{id, line_text, span:[s,e], source_book, source_line}`。
+**用 Rust 集成测试实现生成器**（复用 wm-core 真实分类，避免 Python/Rust 语义分歧）。
+
+### A.2 负样本 `tests/fixtures/golden_fp.jsonl`
+
+从 tech report `残留清扫` 条目取 `cjk_homophone_count == 0` 的 ≥60 条，必须覆盖：
+
+```
+V1.0.32 V1.0.02 V1.0.01 V1.314 V3.012 ver.2.333 Ver2.02.32
+user10086 X154154154 10x10x10 cos2acos2a-sin2a2cos2a-11-2sin2a
+EXP MAX proMax ProMax Dr.X getdaze√ X1get√ RFArix Nxunge xiaotou2
+wsxrfvyni coco31 4X19 XY7852 XXX702 X87 YX XPD XN XO XV XP xp
+23℃ 16℃ 18℃ 19℃ 43℃ 60℃ 500ml 360px 224μg/m3 12.5%
+X月X XX年5月28 XX科研XX X年X月 xx路xxx XX与XX X2X3还有X10 X1 X2 X3 X4 X12 X20
+スサノオ 時雨しずく かり升る 灯る 祭囃子の合図 兄长の威严 希望の花 光与暗の殇
+partⅡ Ⅰ⑹ 探路者Ⅲ型 房车Ⅳ型 药剂α 药剂β α或是β α和β 心轮Ⅱ
+→_→ ≧▽≦ ⊙▽⊙ ⊙﹏⊙ X﹏X (⊙.⊙)ა (⊙x⊙;) Σ(°△°|||) !(;OдO) (இ д இ)
+(` へ ´) ×3 !!×2 ヾ(@^▽^@)ノ (′⊙ω⊙`) ψ(｀′)ψ Ｏ(≧▽≦)Ｏ ヽ(≧Д≧)ノ
+(˃ ⌑ ˂ഃ ) Ciallo(∠・ω<)⌒☆ ~☆ ♡ ( ˘ω˘ ) ・`ω´・) (›´ω`‹ ) -ω-)zzz
+(((φ(◎ロ◎;)φ))) ε==(づ′▽`)づ ✧(≖ ◡ ≖✿) ⸜₍๑•⌔•๑₎⸝ ┌П┐ ヘ(>_<ヘ)
+<img src="https://rss.sfacg.com/...jpg">
+感谢XXX702的月票 / p站ID：25945696 / p站名称：時雨しずく / 群友大触友情作画
+魔力流动 还是一点成长 当务之急 那些人的视线 刺破猎物皮肤
+尤拉莉亚赶紧转移话题 排斥任何植物的味道 闪过一抹明悟
+他一流二流三流地数着 第一百七十六章 大结局
+```
+
+### A.3 CI 门禁接入
+
+`cargo test` 中新增两项断言：
+- `golden_fp.jsonl` 每条 → `final_spans == 0`
+- `golden_wm.jsonl` 每条 → 存在 final_span 与之 IoU≥0.8
+
+**人工抽检 30 条正样本**（输出到 `tools/golden_sample_review.txt` 供确认）；未确认前 CI 只跑自动筛选集。
+
+---
+
+## 5. 任务 B：P3.1 边界扩展 + 尾吸收 + 合并（主攻 259 条）
+
+### B.0 先诊断（必做）
+
+抽样 20 条 B2b，输出三元组到 `tools/diag_b2b.txt`：
+```
+report_span 文本 | 我方 span 文本 | 原文行（标出两者位置） | 左侧缺失串 | 右侧缺失串
+```
+统计缺失串的字符类别分布（EDGE_PUNCT / ASCII字母数字 / ZERO_WIDTH / 外文 / 空白 / 正常汉字）。
+**先给出根因结论，再写代码。** 若缺失主要是 ASCII/标点/零宽 → 尾吸收缺失；若是正常汉字 → 词组切割过度。
+
+### B.1 权威语义（照抄 `ad_scan.py::find_ad_spans` 后处理2）
+
+```python
+def _is_dol(ch):   # 字母数字
+    return ch in "0123456789" or 'a'<=ch<='z' or 'A'<=ch<='Z' or is_foreign_alpha(ch)
+
+def _absorbable(ch):
+    return (ch in "0123456789" or 'a'<=ch<='z' or 'A'<=ch<='Z'
+            or is_foreign_alpha(ch) or ch in ZERO_WIDTH
+            or unicodedata.category(ch)=='Cf')
+
+def is_expandable(ch):
+    if 'a'<=ch<='z' or 'A'<=ch<='Z': return True
+    if ch in ZERO_WIDTH: return True
+    if ch in EXPAND_PUNCT: return True
+    if is_strong(ch): return True
+    if is_foreign_alpha(ch): return True
+    cat = unicodedata.category(ch)
+    return cat=='Cf' or cat[0]=='S'
+```
+
+**左扩展（最多 2 次，右扩展镜像）**：
+```
+for _ in 0..2 {
+    if ns==0 || line[ns-1] ∈ CUTOFF_SET { break }
+    ch = line[ns-1]
+    if (ns-1) ∈ region_idx { ns-=1; continue }          // 正则证据无条件扩
+    if (ns-1) ∈ no_regrow { break }                      // 收缩切掉的不回拉
+    if expand_block_left(line, ns) { break }             // 词组一致性拦截
+    if is_dol(ch) {
+        if ns>=2 && is_dol(line[ns-2]) { break }         // 连续两个字母数字→停
+        ns-=1; continue
+    }
+    if ch ∈ NO_EXPAND_PUNCT {
+        if ns>=2 && line[ns-2] ∉ CUTOFF_SET {
+            next = line[ns-2]
+            if (ns-2) ∈ region_idx || is_expandable(next) {
+                if is_dol(next) && (ns-2) ∉ region_idx {
+                    if ns>=3 && is_dol(line[ns-3]) { break }
+                }
+                ns-=2; continue
+            }
+        }
+        break
+    }
+    if is_expandable(ch) {
+        if (ch ∈ CORE||SUPP) && ns<ne {
+            inner = line[ns]
+            if edge_bigram_expand_block(ch, inner, line[ns-1..ns+1]) { break }
+        }
+        ns-=1
+    } else { break }
+}
+```
+
+**词组拦截**：
+```
+expand_block_left(line, ns):  对 k=2..PHRASE_MAX_LEN，若 line[ns-k..ns] ∈ PHRASES → true
+expand_block_right(line, ne): 对 k=2..PHRASE_MAX_LEN，若 line[ne..ne+k] ∈ PHRASES → true
+edge_bigram_expand_block(ch, inner, bigram):
+    if ch ∉ CORE && ch ∉ SUPP { return false }
+    if is_strong(inner) || inner ∈ CORE||SUPP { return false }
+    return bigram ∈ EDGE_COMMON_BIGRAMS
+```
+
+**尾吸收（每侧 ≤ EDGE_ABSORB_CAP=8 字符，双向）**：
+```
+i = ne
+while pulled.len() < cap && i < n {
+    ch = line[i]
+    if ch.is_whitespace() {
+        j = i+1; while j<n && line[j].is_whitespace() { j+=1 }
+        if j<n && absorbable(line[j]) && line[j] ∉ CUTOFF_SET && j ∉ no_regrow {
+            pulled.push(line[i..j]); i = j; continue
+        }
+        break
+    }
+    if absorbable(ch) && ch ∉ CUTOFF_SET && i ∉ no_regrow { pulled.push(ch); i+=1; continue }
+    break
+}
+ne = i
+```
+左侧镜像。**空白仅在其后仍跟可吸收字符时一并吸收**。
+
+**合并**：按起点排序，`cs <= pe` 则合并为 `(ps, max(pe,ce))`，steps 拼接。
+兜底：未被覆盖且不在 `dead_regions` 的 `regions` 追加后再合并一轮。
+
+### B.2 相邻合并（超出 ad_scan 的加固件，**仅在 B.1 后 B2b 仍 >100 时才做**）
+
+条件全部满足才合并相邻两 span：
+- 间隙长度 ≤2 码点
+- 间隙内字符全部 ∈ `EDGE_PUNCT ∪ ZERO_WIDTH ∪ 空白`（**不得含正常汉字**）
+- 合并后 `cjk_homophone_count ≥ 4` 且不命中 Gate1 FP 模式
+
+单独 commit，单独门禁；clean 破 0 立即回退。
+
+---
+
+## 6. 任务 C / D：词组表与收缩（主攻 53 条 + 防误删）
+
+### C. 凝聚度 bigram 自统计（`profile/pass_a.rs` + `cohesion.rs`）
+
+若当前是 `todo!()`，按 ad_scan 实现：
+```
+遍历全书低分行（score < SUSPECT_THRESHOLD）
+  mask = 正则命中区间 ±1（这些位置不参与统计）
+  codes[i] = 2 if ch∈CORE||SUPP else (1 if is_normal_cjk(ch) else 0)
+  对相邻 (i,i+1)：若 mask 任一为真 → skip；若 codes 双方非0 → cnt[bigram]+=1, chcnt[a]+=1, chcnt[b]+=1, total+=1
+
+筛选：
+  c >= EDGE_BIGRAM_MIN_FREQ(3)
+  aC = a∈CORE||SUPP;  bC = b∈CORE||SUPP
+  aN = is_normal_cjk(a); bN = is_normal_cjk(b)
+  legacy(扩展保护表): aN != bN → EDGE_COMMON_BIGRAMS.add
+  cohesion(切割表):  aC != bC && aN != bN && c*total/(chcnt[a]*chcnt[b]) >= 20 → PHRASES.add
+PHRASES = 手写 EDGE_BIGRAM_MANUAL(~150条) ∪ MANUAL_PHRASES ∪ cohesion
+```
+
+### D. 12 规则迭代收缩（`engine/annotate/shrink.rs`）
+
+按序尝试，命中即 restart，最多 10 轮：
+
+| 序 | 规则 | 几何 | 守卫 |
+|---|---|---|---|
+| A | 常规收缩 | 边缘是 `is_normal_cjk` | 不在 region_idx |
+| B | 标点/空白剥离 | 边缘 ∈ CJK_TEXT_PUNCT 或空白 | 长度>2；空白需内侧 adish |
+| C2 | 叠字广告头 | `爸爸\|广告` | 外侧字在原 span 外 + 外侧二字 ∈PHRASES |
+| P1L | 词组以边缘字结尾 | `激灵\|灵` | 边缘字 ∈CORE∪SUPP 且是汉字 |
+| P1R | 词组以边缘字开头 | `琉\|伊莎` | 同上 |
+| P2R | 外侧前缀+内侧后缀 | `a【--b】` | 内侧须汉字∩strong_cls，优先长词组 |
+| P2L | 内侧前缀+外侧后缀 | `【a--】b` | 同上 |
+| P2LR | 内侧头+内侧尾 | `【a--b】` | 切出位全部不在 region |
+| P3R/P3L | 完整词组跨边缘 | 窗口须覆盖锚字 | 整串精确 ∈PHRASES |
+| **P4** | **角组合** | `左外i1+左内j1+右内j2+右外i2 = L∈[2,6]`，`j1+j2≥1` | 切出字须汉字∪CJK_TEXT_PUNCT；切出位不在 region |
+| C4b | 右边缘语法字 | 边缘 ∈{是,一,起} + 外侧正常字 + 二字 ∈EDGE_COMMON_BIGRAMS | — |
+| C5 | 边缘叠词整词 | `爸爸\|！` | 外侧标点或正常字 |
+| C4 | 句首虚词 | `，是\|洛丝` | 外侧 ∈CJK_TEXT_PUNCT + 内侧正常字 |
+
+切掉位置进 `no_regrow`；被复核丢弃的 span 覆盖的 region 进 `dead_regions`（兜底不复活）。
+
+**复核（已有，保持）**：
+```
+special = has_regex_in_span || foreign_count(ns..ne) >= 3
+if !special && ws < 3 → discard(LowStrong)
+else min_keep = if has_regex_in_span {2} else {5}; if ne-ns < min_keep → discard(TooShort)
+```
+
+---
+
+## 7. 前序补齐（仅当 §1 核查发现缺失时执行）
+
+### 7.1 `whitelist.txt`（29 行，每行一个）
+```
+517880761
+830907958
+290538713
+120320748
+602234884
+208509369
+906467828
+101749498
+123049734
+723049734
+708546877
+687580405
+723649734
+689580405
+176132292
+202213082
+213579632
+297691386
+107847456
+340722484
+617128448
+285093699
+839079587
+729538713
+768958405
+917459498
+117459478
+753049734
+796467828
+```
+
+### 7.2 SUPP 接线（只进 is_strong，**不进计分**）
+`supp.tsv` 内容（去重后 st=1）：
+```
+另陵灵零 伊衣依裠 散叁伞韮 饲 五捂舞污 六柳溜榴 爸笆
+衤叭帬韭越玥衿袂褵襕襦褴襫襳襴襵襶襷襸襹襺襻襼襽襾覀
+罒罓囗冂凵匚匸冖冫凩刂匕乚亻亠宀尸户忄扌攵气氵氺灬犭纟
+尹逝儛崎锍泣鷗蹴厁吾舅
+```
+- `is_strong / ad_flags / edge_flags / ws` **纳入 SUPP**
+- `score_line_detail` 字符贡献表 **SUPP 权重 = 0**
+- 断言：三本书 suspect 行数与补齐前**完全一致**
+
+### 7.3 关键常量（照抄，勿增删）
+```
+EDGE_PUNCT = "*.,;~$()/_!?:#@&+=<>[]{}\\|-%" + U+00B7 U+30FB U+FFE5 U+00A5
+             U+FF01 U+FF1F ' " U+FF08 U+FF09 《》
+CJK_TEXT_PUNCT = ，。！？、；： U+201C U+201D U+2018 U+2019 … — · ～
+NO_EXPAND_PUNCT = ! ！ , ， . 。 ? ？ ; ； ' " ‘ ’ “ ”
+EXPAND_PUNCT = (EDGE_PUNCT − NO_EXPAND_PUNCT) ∪ { ^ & | \ ` }
+PLAIN_NUMERALS = 0123456789 ０１２３４５６７８９ 零一二三四五六七八九十百千万俩两
+ZERO_WIDTH = U+200B U+200C U+200D U+2060 U+FEFF
+NUM_RANGES = [2460..24FF, 2776..2793, 2070..2079, 2160..217F, FF10..FF19,
+              00B2..00B3, 00B9..00B9, 1D400..1D7FF]
+CUTOFF_EXTRA = 了亡小听黛它难说母言支枝汁肢怠块艾卷箩冽洌珞也吃
+CUTOFF_SET = (cutoff_cache.chars ∪ CUTOFF_EXTRA) − CORE − SUPP
+CORE = ∪DIGIT_HOMO.values() ∪ ∪EXTRA_WORDS.values() ∪ SPECIAL_SYMBOLS
+PHRASE_MAX_LEN=6  EDGE_ABSORB_CAP=8  PHRASE_COHESION_RATIO=20  EDGE_BIGRAM_MIN_FREQ=3
+SUSPECT_THRESHOLD=7  NORMAL 8–26/ws≥3/ratio≥0.3  SPECIAL 4–29/ws≥1/ratio≥0.2
+CAND_MAX_SPAN=40  SPAN_MIN_KEEP_WITH_REGEX=2  SPAN_MIN_KEEP_DEFAULT=5
+```
+
+`is_strong` 严格语义（**Sm/So 永不算强**，颜文字免疫的根本）：
+```
+if U+4E00..9FFF contains c → return CORE.contains(c) || SUPP.contains(c)
+if CORE||SUPP contains c → true
+if NUM_RANGES contains ord(c) → true
+return category(c) ∈ {No, Nl}
+```
+
+`is_cjk` = U+4E00..9FFF | U+3400..4DBF | U+3040..30FF | U+AC00..D7AF
+`is_foreign_alpha` = !is_cjk && !ascii_alphabetic && category[0]=='L'
+`is_normal_cjk` = is_cjk && ∉CORE∪SUPP∪PLAIN_NUMERALS
+
+### 7.4 Gate C（现有，保持）
+```
+A: 数字流命中白名单（Exact / Subseq诱饵≤3 / Repair汉明≤1）        → Tier::A
+B: digit_len≥5 ∧ exotic_signal≥2 ∧ (brand_anchor ∨ homo≥3)      → Tier::B
+C: cjk_homophone_count≥4 ∧ eff_len≥8 ∧ strong_ratio≥0.5 ∧ !protected → Tier::B
+其余 → Tier::C（人工队列，不计入 final_spans）
+```
+`exotic_signal` = 非ASCII异体字母 + 编码数字(No/Nl) + 罗马字形，**EMOTICON 一律不计**。
+`cjk_homophone_count` **只数汉字**。
+
+---
+
+## 8. 任务 E：性能与提交
+
+### E.1 性能（tech ≤300ms）
+零语义变更优化，逐项做逐项量：
+1. annotate 各阶段避免 per-line `Vec<char>` / `String` 分配，直接吃 `&[Sch]`
+2. `no_regrow` / `dead_regions` 用位图或 `Vec<bool>` 而非 HashSet
+3. PHRASES 查询用定长滚动哈希（词长≤6），避免拼串分配
+4. region 覆盖判定用差分前缀和 O(1)
+
+**每项优化后必须验证三本书 final_spans 与 span 边界逐字节相同**，不同即回退该项。
+
+### E.2 提交
+按逻辑分 commit，每个 commit 前 `cargo test --workspace --locked` + `clippy -D warnings` 必须绿：
+```
+test(golden): 金标准 fixture 生成器 + CI 门禁
+feat(annotate): 边界扩展 + 尾吸收 + 重叠合并
+feat(profile): 凝聚度 bigram 自统计
+feat(annotate): 12 规则迭代收缩
+perf(annotate): 零语义变更优化
+docs: 口径与基线更新
+```
+
+---
+
+## 9. 验收门禁
+
+| # | 指标 | 目标 | 门禁 |
+|---|---|---|---|
+| 1 | clean `final_spans` | **0** | **一票否决** |
+| 2 | `golden_fp.jsonl` | 全部 0 final_spans | 是 |
+| 3 | `golden_wm.jsonl` 召回 | ≥95% | 是 |
+| 4 | dense 长片段召回（len≥8, IoU≥0.8） | **≥90%** | 是 |
+| 5 | tech / dense 全管线 | ≤300ms | 是 |
+| 6 | 性能优化前后 span | 逐字节相同 | 是 |
+| 7 | cargo test / clippy -D warnings | 全绿 / 0 告警 | 是 |
+| 8 | 短残骸召回（len<8） | 另列，P4 sweep 考核 | 否 |
+| 9 | Protected(clean) | 观察项 | 否 |
+
+指标 1 不达标，其余再好也不算完成。
+
+---
+
+## 10. 禁止项
+
+- ❌ 改动枚举阈值 / 白名单 / Gate 门槛来提召回（B1=1 已证明枚举无缺口）
+- ❌ 放宽 Gate1 任何 FP 模式（版本/计量/日期/计数/公式/致谢/颜文字/URL/日文）
+- ❌ 为性能改变判定结果
+- ❌ 引入 `regex` / `fancy-regex` / unicode 类别 crate / unidecode / 任何非 optional 依赖
+- ❌ 用单行合成文本做性能结论
+- ❌ 把整本小说提交 git（`corpus/` 必须 gitignore）
+- ❌ 改动 §2.3 已冻结契约
+- ❌ 未经人工确认就把自动筛选集写入 CI 硬门禁
+- ❌ 无终端实录的"已达标"结论
+
+---
+
+## 11. 交付物
+
+1. **环境核查实录**：git root / toolchain 版本 / 最近提交 / whitelist 行数 / supp 是否存在
+2. **基线复现表**：三本书 raw_candidates / final_spans / Protected / rejects / 耗时 / ns-per-char
+3. `tools/diag_b2b.txt`：20 条 B2b 三元组 + 缺失串类别分布 + **根因结论**
+4. `golden_wm.jsonl` / `golden_fp.jsonl` + 筛选统计（候选总数→入选数→各条件淘汰数）+ 30 条抽检文件
+5. annotate 实现 diff（扩展 / 尾吸收 / 合并 / 收缩分文件）
+6. 凝聚度表规模：手写种子数 + 自统计新增数 + PHRASES 总数
+7. **四桶重测**：B1/B2a/B2b/B2c 改动前后对比
+8. 性能逐项表：每项前后 phase 耗时 + span 一致性验证
+9. 四条命令完整终端输出 + 各 commit hash 与 message
+
+---
+
+## 12. 迭代终点
+
+**clean=0 ∧ golden_fp 全 0 ∧ golden_wm≥95% ∧ dense 长片段召回≥90% ∧ tech≤300ms**
+
+五者同时达成才算完成。任一未达，输出差距与根因定位，等待裁决，**不得自行妥协指标**。

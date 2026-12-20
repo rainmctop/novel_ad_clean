@@ -6,7 +6,7 @@
 use crate::config::ScoreConfig;
 use crate::corpus::shadow::{Class, Sch};
 use crate::engine::score::contrib::{
-    is_cjk_text_punct, is_cutoff, is_edge_punct, is_foreign_alpha, is_normal_cjk, is_strong,
+    is_cutoff, is_edge_punct, is_foreign_alpha, is_normal_cjk, is_strong,
 };
 
 /// `eff_len`：连续空白折叠为 1 后的长度（照抄 ad_scan `re.sub(r"\s+", " ", s)` 的长度）。
@@ -65,40 +65,128 @@ pub(crate) fn edge_ad_flags(chars: &[Sch], region_mask: &[bool]) -> (Vec<bool>, 
     (ad_flags, edge_flags)
 }
 
+/// 比较 `ws²/wl`，不做整数除法以免不同密度被并列。
+fn compare_density(
+    a: &(usize, usize, u32, usize),
+    b: &(usize, usize, u32, usize),
+) -> std::cmp::Ordering {
+    match (a.3 == 0, b.3 == 0) {
+        (true, true) => std::cmp::Ordering::Equal,
+        (true, false) => std::cmp::Ordering::Greater,
+        (false, true) => std::cmp::Ordering::Less,
+        (false, false) => {
+            let a_sq = a.2 as u64 * a.2 as u64;
+            let b_sq = b.2 as u64 * b.2 as u64;
+            (b_sq * a.3 as u64).cmp(&(a_sq * b.3 as u64))
+        }
+    }
+}
+
 /// 枚举候选区间（码点下标）。
 ///
 /// 返回 `Vec<(start, end)>`，已排序：贪心不重叠 + 未覆盖正则区追加。
 ///
 /// 性能：`edge_flags` 单遍预建；`ws`（强字）/`foreign_cnt`/`region_cnt` 在内层随 `e`
 /// **增量维护**，省去 3 条 O(n) 前缀和数组与 `ad_flags` 数组。
+#[derive(Default)]
+pub(crate) struct CandidateScratch {
+    flags: Vec<u8>,
+    next_ad: Vec<u32>,
+}
+
 pub fn enumerate_candidates(
     chars: &[Sch],
     regions: &[(usize, usize)],
     region_mask: &[bool],
     cfg: &ScoreConfig,
 ) -> Vec<(u32, u32)> {
+    let (strong_total, foreign_total) =
+        chars.iter().fold((0u32, 0u32), |(strong, foreign), sch| {
+            (
+                strong + u32::from(is_strong(sch)),
+                foreign + u32::from(is_foreign_alpha(sch)),
+            )
+        });
+    enumerate_candidates_with_scratch(
+        chars,
+        regions,
+        region_mask,
+        cfg,
+        strong_total,
+        foreign_total,
+        &mut CandidateScratch::default(),
+    )
+}
+
+pub(crate) fn enumerate_candidates_with_scratch(
+    chars: &[Sch],
+    regions: &[(usize, usize)],
+    region_mask: &[bool],
+    cfg: &ScoreConfig,
+    strong_total: u32,
+    foreign_total: u32,
+    scratch: &mut CandidateScratch,
+) -> Vec<(u32, u32)> {
+    if region_mask.is_empty() {
+        enumerate_candidates_impl::<false>(
+            chars,
+            regions,
+            region_mask,
+            cfg,
+            strong_total,
+            foreign_total,
+            scratch,
+        )
+    } else {
+        enumerate_candidates_impl::<true>(
+            chars,
+            regions,
+            region_mask,
+            cfg,
+            strong_total,
+            foreign_total,
+            scratch,
+        )
+    }
+}
+
+fn enumerate_candidates_impl<const HAS_REGION: bool>(
+    chars: &[Sch],
+    regions: &[(usize, usize)],
+    region_mask: &[bool],
+    cfg: &ScoreConfig,
+    strong_total: u32,
+    foreign_total: u32,
+    scratch: &mut CandidateScratch,
+) -> Vec<(u32, u32)> {
     let n = chars.len();
     if n < 2 {
         return vec![];
     }
 
-    let covered = |i: usize| *region_mask.get(i).unwrap_or(&false);
+    let covered = |i: usize| HAS_REGION && *region_mask.get(i).unwrap_or(&false);
+    if regions.is_empty()
+        && (strong_total < cfg.special_min_strong
+            || (strong_total < cfg.plain_min_strong && foreign_total < 3))
+        && !region_mask.iter().any(|&covered| covered)
+    {
+        return vec![];
+    }
 
     // ---- 单遍预建每字判定标志（O(n)），供内外层 O(1) 消费（语义等价）----
     // 内层枚举原为 O(n·span_max) 次谓词调用（`is_strong` 尤重），此处折叠为一次。
-    let mut edge_flags: Vec<bool> = Vec::with_capacity(n);
-    let mut strong_flags: Vec<bool> = Vec::with_capacity(n);
-    let mut foreign_flags: Vec<bool> = Vec::with_capacity(n);
-    let mut weak_flags: Vec<bool> = Vec::with_capacity(n);
-    let mut cutoff_flags: Vec<bool> = Vec::with_capacity(n);
+    const STRONG: u8 = 1 << 0;
+    const FOREIGN: u8 = 1 << 1;
+    const WEAK: u8 = 1 << 2;
+    const CUTOFF: u8 = 1 << 3;
+    const EDGE: u8 = 1 << 4;
+    scratch.flags.clear();
+    scratch.flags.resize(n, 0);
+    let flags = &mut scratch.flags;
     for (i, sch) in chars.iter().enumerate() {
         let is_nk = is_normal_cjk(sch);
         let is_strong_c = is_strong(sch);
         let is_foreign = is_foreign_alpha(sch);
-        strong_flags.push(is_strong_c);
-        foreign_flags.push(is_foreign);
-        weak_flags.push(is_nk || is_cjk_text_punct(sch.orig));
-        cutoff_flags.push(is_cutoff(sch));
         let edge = if is_strong_c || covered(i) {
             true
         } else if is_nk {
@@ -110,9 +198,24 @@ pub fn enumerate_candidates(
                 || is_foreign
                 || sch.orig.is_ascii_alphabetic()
         };
-        edge_flags.push(edge);
+        let mut f = 0u8;
+        if is_strong_c {
+            f |= STRONG;
+        }
+        if is_foreign {
+            f |= FOREIGN;
+        }
+        if is_nk || sch.cls.contains(Class::CJK_TEXT_PUNCT) {
+            f |= WEAK;
+        }
+        if is_cutoff(sch) {
+            f |= CUTOFF;
+        }
+        if edge {
+            f |= EDGE;
+        }
+        flags[i] = f;
     }
-
     // ---- 枚举 ----
     let span_max = cfg.span_max as usize;
     let global_max_len = (cfg.special_max_len.max(cfg.plain_max_len)) as usize;
@@ -121,10 +224,12 @@ pub fn enumerate_candidates(
     let plain_ratio_x10 = (cfg.plain_min_ratio * 10.0) as u32;
     // 最小强字数（`min_ws`）恒 ≥1，故「窗口内无广告字符（强字符或正则覆盖）」的起点
     // 不可能产出候选。预建 `next_ad` 单遍 O(n) 以剪掉这些起点（语义等价，仅省算）。
-    let mut next_ad: Vec<usize> = vec![n; n + 1];
+    scratch.next_ad.clear();
+    scratch.next_ad.resize(n + 1, n as u32);
+    let next_ad = &mut scratch.next_ad;
     for i in (0..n).rev() {
-        next_ad[i] = if strong_flags[i] || covered(i) {
-            i
+        next_ad[i] = if flags[i] & STRONG != 0 || covered(i) {
+            i as u32
         } else {
             next_ad[i + 1]
         };
@@ -134,11 +239,11 @@ pub fn enumerate_candidates(
     let mut cands: Vec<(usize, usize, u32, usize)> = Vec::new();
 
     for s in 0..n {
-        if !edge_flags[s] {
+        if flags[s] & EDGE == 0 {
             continue;
         }
         let end_bound = n.min(s + span_max);
-        if next_ad[s] >= end_bound {
+        if next_ad[s] as usize >= end_bound {
             continue;
         }
         let mut weak_run = 0u32;
@@ -150,28 +255,28 @@ pub fn enumerate_candidates(
         let mut region_cnt = 0u32;
         for e in (s + 1)..=end_bound {
             let idx = e - 1;
-            if cutoff_flags[idx] {
+            if flags[idx] & CUTOFF != 0 {
                 break;
             }
             let sch = &chars[idx];
-            let ws_char = sch.orig.is_whitespace();
+            let ws_char = sch.cls.contains(Class::WHITESPACE);
             if !ws_char || !prev_ws {
                 wl += 1;
             }
             prev_ws = ws_char;
 
             // 区间计数增量（覆盖字符 `idx`）
-            if strong_flags[idx] || covered(idx) {
+            if flags[idx] & STRONG != 0 || covered(idx) {
                 ws += 1;
             }
-            if foreign_flags[idx] {
+            if flags[idx] & FOREIGN != 0 {
                 foreign_cnt += 1;
             }
             if covered(idx) {
                 region_cnt += 1;
             }
 
-            if weak_flags[idx] {
+            if flags[idx] & WEAK != 0 {
                 weak_run += 1;
                 if weak_run >= cfg.weak_run_break {
                     break;
@@ -183,7 +288,7 @@ pub fn enumerate_candidates(
             if e - s < 2 {
                 continue;
             }
-            if !edge_flags[idx] {
+            if flags[idx] & EDGE == 0 {
                 continue;
             }
 
@@ -230,20 +335,7 @@ pub fn enumerate_candidates(
     // ---- 排序：ws 降序 → ws²/wl 降序 → 起点升序 ----
     cands.sort_by(|a, b| {
         b.2.cmp(&a.2)
-            .then_with(|| {
-                // ws²/wl 降序（避免浮点：交叉乘法 a²*b_wl vs b²*a_wl）
-                let a_sq_wl = if a.3 > 0 {
-                    (a.2 as u64 * a.2 as u64) / a.3 as u64
-                } else {
-                    0
-                };
-                let b_sq_wl = if b.3 > 0 {
-                    (b.2 as u64 * b.2 as u64) / b.3 as u64
-                } else {
-                    0
-                };
-                b_sq_wl.cmp(&a_sq_wl)
-            })
+            .then_with(|| compare_density(a, b))
             .then_with(|| a.0.cmp(&b.0))
     });
 
@@ -282,6 +374,14 @@ mod tests {
         let mask = vec![false; sh.chars.len()];
         let cands = enumerate_candidates(&sh.chars, &[], &mask, &ScoreConfig::default());
         assert!(cands.is_empty(), "干净正文不应有候选");
+    }
+
+    #[test]
+    fn density_sort_does_not_floor_ratio() {
+        let a = (0, 10, 5, 10); // 25/10 = 2.5
+        let b = (5, 14, 5, 9); // 25/9 ≈ 2.78，整数除法会错误并列
+        assert_eq!(compare_density(&a, &b), std::cmp::Ordering::Greater);
+        assert_eq!(compare_density(&b, &a), std::cmp::Ordering::Less);
     }
 
     #[test]

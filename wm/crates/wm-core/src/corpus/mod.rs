@@ -31,8 +31,7 @@ impl Corpus {
     /// 全书预处理：探测 → 解码 → 清除隐形 → BMP 建表 → 影子串/行索引（全书一次）。
     pub fn prepare(bytes: &[u8], assets: &Assets, cfg: &Config) -> Result<Self> {
         // 1. 编码探测 + 严格解码（非法字节报错，不静默丢字）。
-        let encoding = detect::detect(bytes)?;
-        let mut text = detect::decode(bytes, encoding)?;
+        let (encoding, mut text) = detect::decode_auto(bytes)?;
 
         // 2. 隐形字符清除（唯一允许的全局改写）。
         let invisible_removed = invisible::strip_invisible(&mut text, &cfg.corpus);
@@ -41,13 +40,12 @@ impl Corpus {
         let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp)?;
 
         // 4. 影子串 + 行索引（单遍构建）。关闭折叠时强制恒等。
-        let mut shadow = Shadow::build(&text, &tables);
+        let (mut shadow, lines) = Shadow::build_indexed(&text, &tables);
         if !cfg.corpus.fold_enabled {
             for sch in shadow.chars.iter_mut() {
                 sch.folded = 0;
             }
         }
-        let lines = LineIndex::from_chars(&text, &shadow.chars);
 
         Ok(Self {
             text,

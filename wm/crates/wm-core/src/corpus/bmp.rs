@@ -11,7 +11,7 @@
 //! 数字值按 `(st<<4)|v` 打包进 `digit: [u8; 65536]`，`0xFF` 表示非数字；
 //! `Sys` 由 `Class` 标志位（[`Class::ROMAN`]/[`Class::HAN_STD`]…）推导，不单独占数组。
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::assets::{CutoffSet, FoldTable, HomoTable, SuppSet};
 use crate::corpus::shadow::{Class, Dig, Sys};
@@ -57,6 +57,8 @@ pub struct BmpTables {
     bmp: Box<[u32; 65536]>,
     /// 去重后的 `Class` 组合（首现序，确定性；≤256）。
     palette: Vec<Class>,
+    /// Gate1 字级特征；与 `bmp` 同索引。
+    gate: Box<[u16; 65536]>,
     /// 增补平面（> U+FFFF）兜底。
     supp: HashMap<char, SuppEntry>,
 }
@@ -77,6 +79,317 @@ const ZERO_WIDTH: &str = "\u{200b}\u{200c}\u{200d}\u{2060}\u{feff}";
 const CJK_PUNCT: &str = "，。！？、；：…—·～";
 /// 硬标点（括号/引号，参与对称闭合判定）。
 const HARD_PUNCT: &str = "()[]{}<>\"'“”‘’（）〔〕【】《》〈〉「」『』〖〗〘〙〚〛";
+
+/// 数字区码位（照抄 ad_scan `NUM_RANGES`）。
+const NUM_RANGES: &[(u32, u32)] = &[
+    (0x2460, 0x24FF),
+    (0x2776, 0x2793),
+    (0x2070, 0x2079),
+    (0x2160, 0x217F),
+    (0xFF10, 0xFF19),
+    (0x00B2, 0x00B3),
+    (0x00B9, 0x00B9),
+    (0x1D400, 0x1D7FF),
+];
+
+/// Unicode `No` / `Nl` 类码位区（Unicode 16.0 冻结表）。
+const NO_NL_RANGES: &[(u32, u32)] = &[
+    (0x00B2, 0x00B3),
+    (0x00B9, 0x00B9),
+    (0x00BC, 0x00BE),
+    (0x09F4, 0x09F9),
+    (0x0B72, 0x0B77),
+    (0x0BF0, 0x0BF2),
+    (0x0C78, 0x0C7E),
+    (0x0D58, 0x0D5E),
+    (0x0D70, 0x0D78),
+    (0x0F2A, 0x0F33),
+    (0x1369, 0x137C),
+    (0x16EE, 0x16F0),
+    (0x17F0, 0x17F9),
+    (0x19DA, 0x19DA),
+    (0x2070, 0x2070),
+    (0x2074, 0x2079),
+    (0x2080, 0x2089),
+    (0x2150, 0x2182),
+    (0x2185, 0x2189),
+    (0x2460, 0x249B),
+    (0x24EA, 0x24FF),
+    (0x2776, 0x2793),
+    (0x2CFD, 0x2CFD),
+    (0x3007, 0x3007),
+    (0x3021, 0x3029),
+    (0x3038, 0x303A),
+    (0x3192, 0x3195),
+    (0x3220, 0x3229),
+    (0x3248, 0x324F),
+    (0x3251, 0x325F),
+    (0x3280, 0x3289),
+    (0x32B1, 0x32BF),
+    (0xA6E6, 0xA6EF),
+    (0xA830, 0xA835),
+    (0x10107, 0x10133),
+    (0x10140, 0x10178),
+    (0x1018A, 0x1018B),
+    (0x102E1, 0x102FB),
+    (0x10320, 0x10323),
+    (0x10341, 0x10341),
+    (0x1034A, 0x1034A),
+    (0x103D1, 0x103D5),
+    (0x10858, 0x1085F),
+    (0x10879, 0x1087F),
+    (0x108A7, 0x108AF),
+    (0x108FB, 0x108FF),
+    (0x10916, 0x1091B),
+    (0x109BC, 0x109BD),
+    (0x109C0, 0x109CF),
+    (0x109D2, 0x109FF),
+    (0x10A40, 0x10A48),
+    (0x10A7D, 0x10A7E),
+    (0x10A9D, 0x10A9F),
+    (0x10AEB, 0x10AEF),
+    (0x10B58, 0x10B5F),
+    (0x10B78, 0x10B7F),
+    (0x10BA9, 0x10BAF),
+    (0x10CFA, 0x10CFF),
+    (0x10E60, 0x10E7E),
+    (0x10F1D, 0x10F26),
+    (0x10F51, 0x10F54),
+    (0x10FC5, 0x10FCB),
+    (0x11052, 0x11065),
+    (0x111E1, 0x111F4),
+    (0x1173A, 0x1173B),
+    (0x118EA, 0x118F2),
+    (0x11C5A, 0x11C6C),
+    (0x11FC0, 0x11FD4),
+    (0x12400, 0x1246E),
+    (0x16B5B, 0x16B61),
+    (0x16E80, 0x16E96),
+    (0x1D2C0, 0x1D2D3),
+    (0x1D2E0, 0x1D2F3),
+    (0x1D360, 0x1D378),
+    (0x1E8C7, 0x1E8CF),
+    (0x1EC71, 0x1ECAB),
+    (0x1ECAD, 0x1ECAF),
+    (0x1ECB1, 0x1ECB4),
+    (0x1ED01, 0x1ED2D),
+    (0x1ED2F, 0x1ED3D),
+    (0x1F100, 0x1F10C),
+];
+
+#[inline]
+fn in_ordered_ranges(ranges: &[(u32, u32)], cp: u32) -> bool {
+    let mut lo = 0;
+    let mut hi = ranges.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let (start, end) = ranges[mid];
+        if cp < start {
+            hi = mid;
+        } else if cp > end {
+            lo = mid + 1;
+        } else {
+            return true;
+        }
+    }
+    false
+}
+
+#[inline]
+pub(crate) fn is_cjk(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x3040..=0x30FF | 0xAC00..=0xD7AF
+    )
+}
+
+#[inline]
+pub(crate) fn is_plain_numeral(c: char) -> bool {
+    c.is_ascii_digit()
+        || (0xFF10..=0xFF19).contains(&(c as u32))
+        || matches!(
+            c,
+            '零' | '一'
+                | '二'
+                | '三'
+                | '四'
+                | '五'
+                | '六'
+                | '七'
+                | '八'
+                | '九'
+                | '十'
+                | '百'
+                | '千'
+                | '万'
+                | '俩'
+                | '两'
+        )
+}
+
+#[inline]
+pub(crate) fn is_in_num_range(c: char) -> bool {
+    in_ordered_ranges(NUM_RANGES, c as u32)
+}
+
+#[inline]
+pub(crate) fn is_edge_punct(c: char) -> bool {
+    matches!(
+        c,
+        '*' | '.'
+            | ','
+            | ';'
+            | '~'
+            | '$'
+            | '('
+            | ')'
+            | '/'
+            | '_'
+            | '!'
+            | '?'
+            | ':'
+            | '#'
+            | '@'
+            | '&'
+            | '+'
+            | '='
+            | '<'
+            | '>'
+            | '['
+            | ']'
+            | '{'
+            | '}'
+            | '\\'
+            | '|'
+            | '-'
+            | '%'
+            | '\''
+            | '"'
+            | '\u{00b7}'
+            | '\u{30fb}'
+            | '\u{ffe5}'
+            | '\u{00a5}'
+            | '\u{ff01}'
+            | '\u{ff1f}'
+            | '\u{ff08}'
+            | '\u{ff09}'
+            | '\u{300a}'
+            | '\u{300b}'
+    )
+}
+
+#[inline]
+pub(crate) fn is_cjk_text_punct(c: char) -> bool {
+    matches!(
+        c,
+        '，' | '。'
+            | '！'
+            | '？'
+            | '、'
+            | '；'
+            | '：'
+            | '…'
+            | '—'
+            | '·'
+            | '～'
+            | '\u{201c}'
+            | '\u{201d}'
+            | '\u{2018}'
+            | '\u{2019}'
+    )
+}
+
+#[inline]
+fn is_line_exempt_anchor(c: char) -> bool {
+    matches!(
+        c,
+        '<' | 'h'
+            | 'H'
+            | '感'
+            | '月'
+            | '打'
+            | 'p'
+            | '友'
+            | '大'
+            | '【'
+            | '】'
+            | '群'
+            | '免'
+            | '中'
+            | '漪'
+            | '号'
+    )
+}
+
+#[inline]
+fn gate_flags(c: char, cls: Class, digit: u8) -> u16 {
+    use crate::corpus::shadow::gate_bits as g;
+    let mut bits = 0u16;
+    if c.is_ascii_alphabetic() {
+        bits |= g::ASCII_ALPHA | g::ASCII_ALNUM;
+    } else if c.is_ascii_digit() {
+        bits |= g::ASCII_ALNUM;
+    }
+    if digit != DIGIT_NONE || c.is_ascii_digit() {
+        bits |= g::DIGIT;
+    }
+    if matches!(c, '℃' | 'm' | 'p' | 'μ' | '%' | 'c' | 'k' | 'P') {
+        bits |= g::UNIT;
+    }
+    if c == 'V' || c == 'v' {
+        bits |= g::VERSION;
+    }
+    if matches!(c.to_ascii_lowercase(), 'c' | 's' | 't' | 'l' | 'd') {
+        bits |= g::MATH;
+    }
+    if c == 'D' || c == 'M' {
+        bits |= g::HONORIFIC;
+    }
+    if c == 'p' || c == 'P' {
+        bits |= g::ROMAN_PREFIX;
+    }
+    if c == 'X' || c == 'x' {
+        bits |= g::X;
+    }
+    if c == '×' {
+        bits |= g::TIMES;
+    }
+    if matches!(c as u32, 0x3040..=0x30FF) {
+        bits |= g::KANA;
+    }
+    if cls.contains(Class::ROMAN) || c == 'α' || c == 'β' {
+        bits |= g::LABEL;
+    }
+    if cls.contains(Class::EMOTICON) {
+        bits |= g::EMOTICON;
+    }
+    if c == '(' || c == '（' || c == '[' {
+        bits |= g::PAREN;
+    }
+    if !c.is_ascii_alphanumeric() && !is_cjk(c) && !cls.contains(Class::SEP) {
+        bits |= g::MIRROR;
+    }
+    bits
+}
+
+#[inline]
+fn strong_parts(c: char, cls: Class) -> bool {
+    if is_cjk(c) {
+        cls.intersects(Class::CORE | Class::SUPP)
+    } else {
+        in_ordered_ranges(NUM_RANGES, c as u32) || in_ordered_ranges(NO_NL_RANGES, c as u32)
+    }
+}
+
+#[inline]
+fn normal_cjk_parts(c: char, cls: Class) -> bool {
+    is_cjk(c) && !cls.intersects(Class::CORE | Class::SUPP) && !is_plain_numeral(c)
+}
+
+#[inline]
+fn foreign_parts(c: char, cls: Class) -> bool {
+    !c.is_ascii_alphabetic() && !is_cjk(c) && cls.contains(Class::EXOTIC)
+}
 
 /// 是否 CJK 汉字（含扩展 A / 兼容区）。
 #[inline]
@@ -144,18 +457,59 @@ impl BmpTables {
         fold: &FoldTable,
         supp_set: &SuppSet,
     ) -> Result<Self> {
-        let han_std: HashSet<char> = HAN_STD.chars().collect();
-        let han_var: HashSet<char> = HAN_VAR.chars().collect();
-        let brand: HashSet<char> = BRAND.chars().collect();
-        let emoticon: HashSet<char> = EMOTICON.chars().collect();
-        let zero_width: HashSet<char> = ZERO_WIDTH.chars().collect();
-        let cjk_punct: HashSet<char> = CJK_PUNCT.chars().collect();
-        let hard_punct: HashSet<char> = HARD_PUNCT.chars().collect();
+        const F_ZERO: u16 = 1 << 0;
+        const F_HARD: u16 = 1 << 1;
+        const F_CJK_PUNCT: u16 = 1 << 2;
+        const F_SUPP: u16 = 1 << 3;
+        const F_CUTOFF: u16 = 1 << 4;
+        const F_BRAND: u16 = 1 << 5;
+        const F_EMOTICON: u16 = 1 << 6;
+        const F_FOLD: u16 = 1 << 7;
+        const F_HOMO: u16 = 1 << 8;
+        let mut fixed = Box::new([0u16; 65536]);
+        for (s, flag) in [
+            (ZERO_WIDTH, F_ZERO),
+            (HARD_PUNCT, F_HARD),
+            (CJK_PUNCT, F_CJK_PUNCT),
+            (BRAND, F_BRAND),
+            (EMOTICON, F_EMOTICON),
+        ] {
+            for c in s.chars() {
+                fixed[c as usize] |= flag;
+            }
+        }
+        for &c in &supp_set.chars {
+            fixed[c as usize] |= F_SUPP;
+        }
+        for &c in &cutoff.chars {
+            fixed[c as usize] |= F_CUTOFF;
+        }
+        let mut homo_v = Box::new([0u8; 65536]);
+        let mut homo_st = Box::new([0u8; 65536]);
+        for (&c, &(v, st)) in &homo.map {
+            let cp = c as usize;
+            if cp < 0x10000 {
+                fixed[cp] |= F_HOMO;
+                homo_v[cp] = v;
+                homo_st[cp] = st;
+            }
+        }
+        let mut fold_bmp = Box::new([0u8; 65536]);
+        for (&src, &tgt) in &fold.map {
+            let cp = src as usize;
+            if cp < 0x10000 {
+                fixed[cp] |= F_FOLD;
+                if tgt.is_ascii_lowercase() {
+                    fold_bmp[cp] = 1 + (tgt as u8 - b'a');
+                }
+            }
+        }
 
         let mut bmp: Box<[u32; 65536]> = Box::new([0u32; 65536]);
         let mut palette: Vec<Class> = vec![Class::NONE];
-        let mut pal_index: HashMap<u32, u8> = HashMap::new();
-        pal_index.insert(Class::NONE.0, 0);
+        // 仅低 16 位参与调色板；派生热谓词在条目高 8 位独立存储。
+        let mut pal_index = vec![u8::MAX; 1 << 16].into_boxed_slice();
+        pal_index[Class::NONE.0 as usize] = 0;
         let mut supp: HashMap<char, SuppEntry> = HashMap::new();
 
         for cp in 0u32..=0xFFFF {
@@ -168,27 +522,29 @@ impl BmpTables {
             // ---- 基础标志：ASCII / 分隔 / 隐形 / 硬标点 ----
             let mut cls = Class::NONE;
             let mut packed = DIGIT_NONE;
-            let mut fold_u8 = FOLD_NONE;
+            let f = fixed[cp as usize];
 
             if cp < 0x80 {
                 cls |= Class::ASCII;
             }
-            if zero_width.contains(&c) {
+            if f & F_ZERO != 0 {
                 cls |= Class::INVISIBLE;
             }
-            if hard_punct.contains(&c) {
+            if f & F_HARD != 0 {
                 cls |= Class::SEP | Class::HARD_PUNCT;
-            } else if c.is_whitespace() || c.is_ascii_punctuation() || cjk_punct.contains(&c) {
+            } else if c.is_whitespace() || c.is_ascii_punctuation() || f & F_CJK_PUNCT != 0 {
                 cls |= Class::SEP;
             }
 
             // ---- 同音/数字表 ----
-            if let Some(&(v, st)) = homo.map.get(&c) {
+            if f & F_HOMO != 0 {
+                let v = homo_v[cp as usize];
+                let st = homo_st[cp as usize];
                 if is_han(c) {
                     cls |= Class::CORE;
-                    if han_std.contains(&c) {
+                    if HAN_STD.contains(c) {
                         cls |= Class::HAN_STD;
-                    } else if han_var.contains(&c) {
+                    } else if HAN_VAR.contains(c) {
                         cls |= Class::HAN_VAR;
                     } else {
                         cls |= Class::HAN_COMMON;
@@ -202,7 +558,7 @@ impl BmpTables {
             }
 
             // ---- 补充强字（S2：只打 SUPP 标志；仅进 is_strong，不参与计分权重）----
-            if supp_set.chars.contains(&c) {
+            if f & F_SUPP != 0 {
                 cls |= Class::SUPP;
             }
 
@@ -225,40 +581,72 @@ impl BmpTables {
             }
 
             // ---- 截断字 ----
-            if cutoff.chars.contains(&c) {
+            if f & F_CUTOFF != 0 {
                 cls |= Class::CUTOFF;
             }
 
             // ---- 折叠（异形字母）：仅 BMP a..z 目标进表 ----
-            if let Some(&t) = fold.map.get(&c) {
+            let fold_u8 = if f & F_FOLD != 0 {
                 cls |= Class::EXOTIC;
-                if t.is_ascii_lowercase() {
-                    fold_u8 = 1 + (t as u8 - b'a');
-                }
-            }
+                fold_bmp[cp as usize]
+            } else {
+                FOLD_NONE
+            };
 
             // ---- 颜文字 / 品牌锚点 ----
-            if emoticon.contains(&c) {
+            if f & F_EMOTICON != 0 {
                 cls |= Class::EMOTICON;
             }
-            if brand.contains(&c) {
+            if f & F_BRAND != 0 {
                 cls |= Class::BRAND;
             }
+            if strong_parts(c, cls) {
+                cls |= Class::STRONG;
+            }
+            if normal_cjk_parts(c, cls) {
+                cls |= Class::NORMAL_CJK;
+            }
+            if foreign_parts(c, cls) {
+                cls |= Class::FOREIGN;
+            }
+            if is_plain_numeral(c) {
+                cls |= Class::PLAIN_NUMERAL;
+            }
+            if is_edge_punct(c) {
+                cls |= Class::EDGE_PUNCT;
+            }
+            if is_line_exempt_anchor(c) {
+                cls |= Class::EXEMPT_ANCHOR;
+            }
+            if is_cjk_text_punct(c) {
+                cls |= Class::CJK_TEXT_PUNCT;
+            }
+            if c.is_whitespace() {
+                cls |= Class::WHITESPACE;
+            }
+            // 原临时分类位已消费，复用同一数组保存 Gate1 字级特征。
+            fixed[cp as usize] = gate_flags(c, cls, packed);
 
+            // 低 16 位进调色板；8 个热谓词直接存入条目高 8 位，避免调色板随派生位膨胀。
+            let base = Class(cls.0 & 0xFFFF);
+            let base_key = base.0 as usize;
             // ---- 调色板入位（首现序）----
-            let idx = if let Some(&i) = pal_index.get(&cls.0) {
-                i
+            let idx = if pal_index[base_key] != u8::MAX {
+                pal_index[base_key]
             } else {
                 if palette.len() >= PALETTE_MAX {
                     return Err(Error::Asset("class palette overflow".into()));
                 }
                 let i = palette.len() as u8;
-                palette.push(cls);
-                pal_index.insert(cls.0, i);
+                palette.push(base);
+                pal_index[base_key] = i;
                 i
             };
-            // 单字一条 4 字节：调色板索引 | 数字 | 折叠。
-            bmp[cp as usize] = idx as u32 | ((packed as u32) << 8) | ((fold_u8 as u32) << 16);
+            // 单字一条 4 字节：调色板索引 | 数字 | 折叠 | 热谓词。
+            bmp[cp as usize] = idx as u32
+                | ((packed as u32) << 8)
+                | ((fold_u8 as u32) << 16)
+                | ((cls.0 & 0x00FF_0000) << 8);
         }
 
         // ---- 增补平面兜底：数学数字 + 折叠映射 ----
@@ -291,8 +679,65 @@ impl BmpTables {
                 e.fold = tgt;
             }
         }
+        // 原实现会对任意增补平面码点执行 NUM_RANGES/No/Nl 判定；固化位标志前补齐这些条目。
+        for &(lo, hi) in NUM_RANGES.iter().chain(NO_NL_RANGES) {
+            for cp in lo.max(0x10000)..=hi {
+                if let Some(c) = char::from_u32(cp) {
+                    supp.entry(c).or_insert(SuppEntry {
+                        cls: Class::NONE,
+                        digit: None,
+                        fold: c,
+                    });
+                }
+            }
+        }
+        for (&c, entry) in &mut supp {
+            let mut cls = entry.cls;
+            if strong_parts(c, cls) {
+                cls |= Class::STRONG;
+            }
+            if normal_cjk_parts(c, cls) {
+                cls |= Class::NORMAL_CJK;
+            }
+            if foreign_parts(c, cls) {
+                cls |= Class::FOREIGN;
+            }
+            if is_plain_numeral(c) {
+                cls |= Class::PLAIN_NUMERAL;
+            }
+            if is_edge_punct(c) {
+                cls |= Class::EDGE_PUNCT;
+            }
+            if is_line_exempt_anchor(c) {
+                cls |= Class::EXEMPT_ANCHOR;
+            }
+            if is_cjk_text_punct(c) {
+                cls |= Class::CJK_TEXT_PUNCT;
+            }
+            if c.is_whitespace() {
+                cls |= Class::WHITESPACE;
+            }
+            entry.cls = cls;
+        }
 
-        Ok(Self { bmp, palette, supp })
+        Ok(Self {
+            bmp,
+            palette,
+            gate: fixed,
+            supp,
+        })
+    }
+
+    /// 单次载入分类、数字、折叠及 Gate1 字级特征。
+    #[inline(always)]
+    pub fn lookup_with_gate(&self, c: char) -> (Class, u8, u8, u16) {
+        let (cls, digit, fold) = self.lookup(c);
+        let gate = if (c as u32) <= 0xFFFF {
+            self.gate[c as usize]
+        } else {
+            gate_flags(c, cls, digit)
+        };
+        (cls, digit, fold, gate)
     }
 
     /// 单次载入取全部分类/数字/折叠（热路径：`Shadow::build` 逐字一次表查）。
@@ -304,7 +749,7 @@ impl BmpTables {
         if cp <= 0xFFFF {
             let w = self.bmp[cp as usize];
             (
-                self.palette[(w & 0xFF) as usize],
+                Class(self.palette[(w & 0xFF) as usize].0 | ((w >> 8) & 0x00FF_0000)),
                 (w >> 8) as u8,
                 (w >> 16) as u8,
             )
@@ -328,7 +773,8 @@ impl BmpTables {
         let cp = c as u32;
         if cp <= 0xFFFF {
             // ASCII（<128）即数组前缀，同样走两次数组访问，无哈希。
-            self.palette[(self.bmp[cp as usize] & 0xFF) as usize]
+            let w = self.bmp[cp as usize];
+            Class(self.palette[(w & 0xFF) as usize].0 | ((w >> 8) & 0x00FF_0000))
         } else {
             self.supp.get(&c).map_or(Class::NONE, |e| e.cls)
         }
@@ -451,6 +897,19 @@ mod tests {
     }
 
     #[test]
+    fn extra_words_are_core_without_digit_values() {
+        let t = tables();
+        for c in "群裙宭麇囷箘峮君聊翏陾".chars() {
+            assert!(t.cls(c).contains(Class::CORE), "{c} 应为 CORE");
+            assert_eq!(t.digit(c), None, "{c} 不应携带数字值");
+        }
+        for c in "丩乆倭冥冷引悦栎梦猛球绫羊羣萌虾诌踆逡霓".chars() {
+            assert!(t.cls(c).contains(Class::CORE), "{c} 应为 CORE");
+            assert_eq!(t.digit(c), None, "{c} 不应携带数字值");
+        }
+    }
+
+    #[test]
     fn cutoff_char() {
         let t = tables();
         assert!(t.cls('冥').contains(Class::CUTOFF), "冥 应为 CUTOFF");
@@ -469,6 +928,7 @@ mod tests {
                 cls: t.cls(c),
                 folded: t.fold_u8(c),
                 digit: t.digit_u8(c),
+                gate: t.gate[c as usize],
             };
             assert!(is_cutoff(&s), "{c:?} 应为截断字（CUTOFF_EXTRA）");
         }

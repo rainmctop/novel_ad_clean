@@ -79,6 +79,14 @@ fn perf_pipeline_233w() {
     let t0 = std::time::Instant::now();
     let corpus = Corpus::prepare(text.as_bytes(), &assets, &cfg).expect("prepare");
     let engine = ScoreEngine::default();
+    let profile = wm_core::profile::pass_a::analyze(
+        &corpus.text,
+        &corpus.shadow,
+        &corpus.lines,
+        &cfg,
+        &engine,
+    )
+    .expect("profile");
     let lineno = corpus.lines.len();
     let mut cands = 0usize;
     for l in 0..lineno {
@@ -96,7 +104,7 @@ fn perf_pipeline_233w() {
             byte_base: corpus.lines.byte_starts[l],
             sig: corpus.lines.sigs[l],
         };
-        cands += engine.score_line(&ctx).candidates.len();
+        cands += engine.score_line(&ctx, &assets, &profile).candidates.len();
     }
     fmt_report("全管线(含建表)", chars, t0.elapsed());
 
@@ -138,17 +146,42 @@ fn bench_real_books() {
             best_shadow = best_shadow.min(d);
             std::hint::black_box(&sh);
         }
-        // 全管线：min of 3
+        // 全管线：min of 3；各阶段也分别取最小值，便于定位波动。
         let mut best_full = Duration::MAX;
+        let mut best_prepare = Duration::MAX;
+        let mut best_profile = Duration::MAX;
+        let mut best_score = Duration::MAX;
         let mut final_spans = 0usize;
         let mut cands = 0usize;
         for _ in 0..3 {
             let t = Instant::now();
             let corpus = Corpus::prepare(&bytes, &assets, &cfg).expect("prepare");
-            let engine = ScoreEngine {
-                whitelist: assets.whitelist.entries.clone(),
-                ..Default::default()
-            };
+            best_prepare = best_prepare.min(t.elapsed());
+            let mut engine = ScoreEngine::default();
+            engine.whitelist = assets.whitelist.entries.clone();
+            let t_profile = Instant::now();
+            let profile = wm_core::profile::pass_a::analyze(
+                &corpus.text,
+                &corpus.shadow,
+                &corpus.lines,
+                &cfg,
+                &engine,
+            )
+            .expect("profile");
+            if best_full == Duration::MAX {
+                println!(
+                    "  profile: pairs={} bigrams={} (cap={}) unigrams={} (cap={}) cohesive={} common={}",
+                    profile.cohesion.total_pairs,
+                    profile.cohesion.bigrams.len(),
+                    profile.cohesion.bigrams.capacity(),
+                    profile.cohesion.unigrams.len(),
+                    profile.cohesion.unigrams.capacity(),
+                    profile.cohesion.cohesive.len(),
+                    profile.cohesion.common.len(),
+                );
+            }
+            best_profile = best_profile.min(t_profile.elapsed());
+            let t_score = Instant::now();
             let mut fs = 0usize;
             let mut cd = 0usize;
             let nl = corpus.lines.len();
@@ -172,22 +205,26 @@ fn bench_real_books() {
                     byte_base: corpus.lines.byte_starts[l],
                     sig: corpus.lines.sigs[l],
                 };
-                let out = engine.score_line(&ctx);
+                let out = engine.score_line(&ctx, &assets, &profile);
                 fs += out.final_spans.len();
                 cd += out.candidates.len();
             }
+            best_score = best_score.min(t_score.elapsed());
             final_spans = fs;
             cands = cd;
             best_full = best_full.min(t.elapsed());
         }
         println!(
-            "{:<28} chars={:<9} lines={:<7} shadow={:>7.3} ns/char | full={:>8.3} ms ({:>6.2} ns/char) | final={} cand={}",
+            "{:<28} chars={:<9} lines={:<7} shadow={:>7.3} ns/char | full={:>8.3} ms ({:>6.2} ns/char) | prep={:>7.3} profile={:>7.3} score={:>7.3} ms | final={} cand={}",
             path.rsplit('/').next().unwrap(),
             nchars,
             text.lines().count(),
             best_shadow.as_nanos() as f64 / nchars as f64,
             best_full.as_secs_f64() * 1000.0,
             best_full.as_nanos() as f64 / nchars as f64,
+            best_prepare.as_secs_f64() * 1000.0,
+            best_profile.as_secs_f64() * 1000.0,
+            best_score.as_secs_f64() * 1000.0,
             final_spans,
             cands,
         );
@@ -329,6 +366,14 @@ fn recall_on_synthetic_dense() {
     let (text, wm_lines) = build_book();
     let corpus = Corpus::prepare(text.as_bytes(), &assets, &cfg).expect("prepare");
     let engine = ScoreEngine::default();
+    let profile = wm_core::profile::pass_a::analyze(
+        &corpus.text,
+        &corpus.shadow,
+        &corpus.lines,
+        &cfg,
+        &engine,
+    )
+    .expect("profile");
     let wm_set: std::collections::HashSet<u32> = wm_lines.iter().map(|&x| x as u32).collect();
 
     let mut hit = 0usize;
@@ -347,7 +392,7 @@ fn recall_on_synthetic_dense() {
             byte_base: corpus.lines.byte_starts[l],
             sig: corpus.lines.sigs[l],
         };
-        let out = engine.score_line(&ctx);
+        let out = engine.score_line(&ctx, &assets, &profile);
         if wm_set.contains(&(l as u32)) && (out.suspect || !out.candidates.is_empty()) {
             hit += 1;
         }

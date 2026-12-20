@@ -55,6 +55,18 @@ pub fn validate_utf8(bytes: &[u8]) -> Result<&str> {
     })
 }
 
+/// 探测并解码，有效 UTF-8 只校验一次；BOM 路径仍严格失败而不回退 GBK。
+pub(crate) fn decode_auto(bytes: &[u8]) -> Result<(Encoding, String)> {
+    if bytes.starts_with(BOM) {
+        let text = validate_utf8(strip_bom(bytes))?.to_owned();
+        return Ok((Encoding::Utf8Bom, text));
+    }
+    match core::str::from_utf8(bytes) {
+        Ok(text) => Ok((Encoding::Utf8, text.to_owned())),
+        Err(_) => Ok((Encoding::Gbk, decode_gbk(bytes)?)),
+    }
+}
+
 /// 依据编码解码为 `String`；非法序列必须返回 [`Error::Encoding`]。
 pub fn decode(bytes: &[u8], enc: Encoding) -> Result<String> {
     match enc {

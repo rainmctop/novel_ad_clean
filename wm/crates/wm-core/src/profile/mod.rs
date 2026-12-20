@@ -37,6 +37,23 @@ pub struct Profile {
     pub cohesion: Cohesion,
 }
 
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            mode: RunMode::Standard,
+            density: 0.0,
+            period_ratio: 0.0,
+            brand_set: Vec::new(),
+            encoded_alphabet: HashSet::new(),
+            ascii_ratio: 0.0,
+            emoticon_ratio: 0.0,
+            tech_symbol_ratio: 0.0,
+            group_spectrum: Vec::new(),
+            cohesion: Cohesion::default(),
+        }
+    }
+}
+
 /// 报告用摘要（可序列化，供宿主展示）。
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

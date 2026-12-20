@@ -44,6 +44,22 @@ impl Class {
     pub const ROMAN: Class = Class(1 << 14);
     /// 拼音（jiu/liu…，需词边界）。
     pub const PINYIN: Class = Class(1 << 15);
+    /// 建表时固化的强字符判定（与 Score 的 NUM_RANGES/No/Nl 规则一致）。
+    pub const STRONG: Class = Class(1 << 16);
+    /// 普通 CJK（非 CORE/SUPP/PLAIN_NUMERAL）。
+    pub const NORMAL_CJK: Class = Class(1 << 17);
+    /// 非 ASCII、非 CJK 的折叠外文字母。
+    pub const FOREIGN: Class = Class(1 << 18);
+    /// 普通数字（ASCII/全角/CJK 数词）。
+    pub const PLAIN_NUMERAL: Class = Class(1 << 19);
+    /// Score 的边缘标点集合。
+    pub const EDGE_PUNCT: Class = Class(1 << 20);
+    /// Gate1 行级豁免扫描所需的锚字。
+    pub const EXEMPT_ANCHOR: Class = Class(1 << 21);
+    /// CJK 文本标点。
+    pub const CJK_TEXT_PUNCT: Class = Class(1 << 22);
+    /// Unicode 空白（与 `char::is_whitespace` 一致）。
+    pub const WHITESPACE: Class = Class(1 << 23);
 
     #[inline]
     pub const fn bits(self) -> u32 {
@@ -122,9 +138,28 @@ pub struct Dig {
     pub st: u8,
 }
 
+/// Gate1 行特征的字级位；建表时固化，行内仅做 OR 聚合。
+pub(crate) mod gate_bits {
+    pub const ASCII_ALPHA: u16 = 1 << 0;
+    pub const ASCII_ALNUM: u16 = 1 << 1;
+    pub const DIGIT: u16 = 1 << 2;
+    pub const UNIT: u16 = 1 << 3;
+    pub const VERSION: u16 = 1 << 4;
+    pub const MATH: u16 = 1 << 5;
+    pub const HONORIFIC: u16 = 1 << 6;
+    pub const ROMAN_PREFIX: u16 = 1 << 7;
+    pub const X: u16 = 1 << 8;
+    pub const TIMES: u16 = 1 << 9;
+    pub const KANA: u16 = 1 << 10;
+    pub const LABEL: u16 = 1 << 11;
+    pub const EMOTICON: u16 = 1 << 12;
+    pub const PAREN: u16 = 1 << 13;
+    pub const MIRROR: u16 = 1 << 14;
+}
+
 /// 影子字符：原文一个码点对应一项。
 ///
-/// 紧凑布局（16B）：`folded`/`digit` 存编码字节，访问器按需解包，**热路径无哈希**。
+/// 紧凑布局（16B）：`folded`/`digit` 存编码字节，`gate` 利用对齐字节，热路径无哈希。
 #[derive(Clone, Copy, Debug)]
 pub struct Sch {
     /// 原字符。
@@ -137,6 +172,9 @@ pub struct Sch {
     pub folded: u8,
     /// 数字打包 `(st<<4)|v`；[`DIGIT_NONE`] 表示非数字。
     pub digit: u8,
+    /// Gate1 行特征的字级位（见 `gate_bits`）。
+    #[doc(hidden)]
+    pub gate: u16,
 }
 
 impl Sch {
@@ -174,22 +212,62 @@ pub struct Shadow {
 impl Shadow {
     /// 构建影子串（**全书仅一次**）。截断字已随 `tables` 构建入表，无需单独传入。
     pub fn build(text: &str, tables: &BmpTables) -> Self {
-        // 容量估算：`len/2` 起步（CJK 约 3 B/字、ASCII 1 B/字，混合文本实测 2.5–3 B/字，
-        // 故 `len/2` 是**不触发增长**的安全上界），省去 `chars().count()` 的额外解码单遍。
-        // 极端 ASCII 文本（1 B/字）由 Vec 均摊增长兜底。
+        Self::build_impl::<false>(text, tables).0
+    }
+
+    /// 同一次 UTF-8 遍历同步生成行索引，避免 Corpus 再扫一遍 `Sch`。
+    pub(crate) fn build_indexed(
+        text: &str,
+        tables: &BmpTables,
+    ) -> (Self, crate::corpus::LineIndex) {
+        let (shadow, lines) = Self::build_impl::<true>(text, tables);
+        (
+            shadow,
+            lines.expect("indexed shadow always has a line index"),
+        )
+    }
+
+    fn build_impl<const INDEX: bool>(
+        text: &str,
+        tables: &BmpTables,
+    ) -> (Self, Option<crate::corpus::LineIndex>) {
+        // 容量估算：`len/2` 起步，避免为精确码点数额外做一次 UTF-8 解码。
         let mut chars: Vec<Sch> = Vec::with_capacity(text.len() / 2 + 16);
+        let mut lines = INDEX.then(|| crate::corpus::LineIndex {
+            starts: vec![0],
+            sigs: Vec::new(),
+            byte_starts: vec![0],
+        });
+        let mut sig = Class::NONE;
         for (byte, ch) in text.char_indices() {
-            // 单次表查取全部分类/数字/折叠（合并 BMP 表，一条缓存行）。
-            let (cls, digit, folded) = tables.lookup(ch);
+            let (cls, digit, folded, gate) = tables.lookup_with_gate(ch);
             chars.push(Sch {
                 orig: ch,
                 byte: byte as u32,
                 cls,
                 folded,
                 digit,
+                gate,
             });
+            if INDEX {
+                let index = lines.as_mut().expect("line index initialized");
+                if ch == '\n' {
+                    index.sigs.push(sig);
+                    sig = Class::NONE;
+                    index.starts.push(chars.len() as u32);
+                    index.byte_starts.push(byte as u32 + 1);
+                } else {
+                    sig |= cls;
+                }
+            }
         }
-        Shadow { chars }
+        if INDEX && !chars.is_empty() {
+            let index = lines.as_mut().expect("line index initialized");
+            index.sigs.push(sig);
+            index.starts.push(chars.len() as u32);
+            index.byte_starts.push(text.len() as u32);
+        }
+        (Shadow { chars }, lines)
     }
 }
 

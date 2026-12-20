@@ -1,0 +1,172 @@
+B2b 边界诊断（dense_xianjian；report len>=8 且 final IoU<0.8）
+数据源：/tmp/gate_bits_dense_xianjian.json + /tmp/recall_buckets_gate_bits.json；B2b总数=31，本诊断分析抽样20条；raw_candidates 为收缩前候选。
+说明：B2b 桶由 raw candidate 与 report 的几何关系分类，因此 raw 已相同但未召回者不是边界缺失，单列 Gate/TierC。
+
+[01] 行834 report=[9,21) raw=[9,21) final=[] TierC=0
+report_span=\u247b\u5f61\u96f6IX\u6faa\u68cb\u247c(\u4e94)\u5427 | 我方raw_span=\u247b\u5f61\u96f6IX\u6faa\u68cb\u247c(\u4e94)\u5427
+原文行=  \u97f3\u6e9f\u6708\u7684\u989d\u4e0a\u4e0d\u247b\u5f61\u96f6IX\u6faa\u68cb\u247c(\u4e94)\u5427\u7531\u5f97\u6d12\u4e0b\u4e86\u4e00\u6392\u9ed1\u7ebf.
+位置标记=         BBBBBBBBBBBB           (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(9, 21)] | candidates=[] | protected=[(9, 21, '')] | gate1=['ItemCount'] | rejects=[]
+
+[02] 行836 report=[7,21) raw=[7,20) final=[(9, 20)] TierC=0
+report_span=\u610f\u601d\u2478yi\u9ccd\u248f\u7390\u6dcbqi\u7409\u4f0a! | 我方raw_span=\u610f\u601d\u2478yi\u9ccd\u248f\u7390\u6dcbqi\u7409\u4f0a
+原文行=  \u201c\u771f\u662f\u4e0d\u597d\u610f\u601d\u2478yi\u9ccd\u248f\u7390\u6dcbqi\u7409\u4f0a!\u201d
+位置标记=       BBBBBBBBBBBBBR  (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=!
+raw全部=[(7, 20)] | candidates=[(7, 20)] | protected=[] | gate1=[] | rejects=[]
+
+[03] 行1566 report=[15,28) raw=[15,28) final=[] TierC=0
+report_span=\u575d\u5220\u4ee4IX\u9716\u65d7\u2490\u5c4b\u248fqun | 我方raw_span=\u575d\u5220\u4ee4IX\u9716\u65d7\u2490\u5c4b\u248fqun
+原文行=  \u4e00\u4e2a\u676f\u5b50,\u4ee5\u53ca,\u80cc\u540e\u540e\u5934\u7684\u575d\u5220\u4ee4IX\u9716\u65d7\u2490\u5c4b\u248fqun\u5c0f\u571f\u5761.
+位置标记=               BBBBBBBBBBBBB     (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(15, 28)] | candidates=[] | protected=[(15, 28, '')] | gate1=['ItemCount'] | rejects=[]
+
+[04] 行1696 report=[18,32) raw=[18,32) final=[] TierC=0
+report_span=\u628a\u53c4\u6dcb\u7396\u6797\u4e03IX\u248c(\u516b)\u4e5d\u4e5d | 我方raw_span=\u628a\u53c4\u6dcb\u7396\u6797\u4e03IX\u248c(\u516b)\u4e5d\u4e5d
+原文行=  \u53ea\u662f,\u5c11\u5973\u8fd9\u4f1a\u513f\u53ef\u662f\u5e26\u7740\u81ea\u5df1\u7684\u5c0f\u628a\u53c4\u6dcb\u7396\u6797\u4e03IX\u248c(\u516b)\u4e5d\u4e5d\u7684.
+位置标记=                  BBBBBBBBBBBBBB   (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(18, 32)] | candidates=[] | protected=[(18, 32, '')] | gate1=['ItemCount'] | rejects=[]
+
+[05] 行3182 report=[5,15) raw=[5,15) final=[] TierC=0
+report_span=\u8fe9IX\u4ee4\u52a1\u5f61\u5427\u59471\u5381 | 我方raw_span=\u8fe9IX\u4ee4\u52a1\u5f61\u5427\u59471\u5381
+原文行=  \u201c\u554a\u2026\u8fe9IX\u4ee4\u52a1\u5f61\u5427\u59471\u5381\u2026?\u201d\u6d1b\u7396\u73c2\u8fd9\u624d\u53cd\u5e94\u4e86\u8fc7\u6765\u3002
+位置标记=     BBBBBBBBBB               (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(5, 15)] | candidates=[] | protected=[(5, 15, '')] | gate1=['ItemCount'] | rejects=[]
+
+[06] 行5941 report=[16,29) raw=[16,29) final=[] TierC=0
+report_span=\u4e00\u5cee\u4eea\u6797\u5f02\u4f01\u4e1d\u6342\u759a\u248bIX\u628a | 我方raw_span=\u4e00\u5cee\u4eea\u6797\u5f02\u4f01\u4e1d\u6342\u759a\u248bIX\u628a
+原文行=  \u201c\u5b9e\u5728\u662f\u62b1\u6b49\u6765\u7740\u2026\u2026\u201d\u6d1b\u7396\u73c2\u4e00\u5cee\u4eea\u6797\u5f02\u4f01\u4e1d\u6342\u759a\u248bIX\u628a\u8fb9\u7528\u624b\u5e15\u64e6\u62ed\u7740\u8eab\u4e0a\u4ee5\u53ca\u6d1b\u5a46\u5a46\u8eab\u4e0a\u7684\u96e8\u6c34,\u4e00\u8fb9\u4e0d\u597d\u610f\u601d\u5730\u8bf4\u9053,\u201c\u5176\u5b9e\u6211\u672c\u6765\u662f\u6253\u7b97\u5e26\u7740\u592a\u7956\u5976\u5976\u5728\u5206\u9662\u91cc\u901b\u4e00\u901b,\u7136\u540e\u518d\u6765\u627e\u4f60\u4eec\u4e8c\u4f4d\u7684\u3002\u201d
+位置标记=                BBBBBBBBBBBBB                                                                  (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(16, 29)] | candidates=[] | protected=[(16, 29, '')] | gate1=['ItemCount'] | rejects=[]
+
+[07] 行11622 report=[3,16) raw=[4,16) final=[] TierC=1
+report_span=1\u4e8c\u9716\u73ca\u8cb3lingqi\u901d\u628a | 我方raw_span=\u4e8c\u9716\u73ca\u8cb3lingqi\u901d\u628a
+原文行=  \u4ec01\u4e8c\u9716\u73ca\u8cb3lingqi\u901d\u628a\u4e48?
+位置标记=   RBBBBBBBBBBBB   (R=report W=raw B=重叠)
+左侧缺失=1 | 右侧缺失=
+raw全部=[(4, 16)] | candidates=[(4, 16)] | protected=[(8, 14, '')] | gate1=['PureAscii'] | rejects=[]
+
+[08] 行14013 report=[0,15) raw=[0,13) final=[] TierC=0
+report_span=\u59bbII\u886b\u4ee4\u4e1dIX\u7426(\u4e09)\u601d   | 我方raw_span=\u59bbII\u886b\u4ee4\u4e1dIX\u7426(\u4e09)\u601d
+原文行=\u59bbII\u886b\u4ee4\u4e1dIX\u7426(\u4e09)\u601d  \u201c\u2014\u2014\u5f00\u59cb\u5427!\u201d\u4e8c
+位置标记=BBBBBBBBBBBBBRR          (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=  
+raw全部=[(0, 13)] | candidates=[] | protected=[(0, 13, '')] | gate1=['ItemCount'] | rejects=[]
+
+[09] 行15239 report=[50,65) raw=[50,65) final=[] TierC=0
+report_span=\u6252san\u3007\u6c3f\u53e6(\u4e03)IX\u5c4b\u2467\u7b98 | 我方raw_span=\u6252san\u3007\u6c3f\u53e6(\u4e03)IX\u5c4b\u2467\u7b98
+原文行=  \u7d27\u968f\u5176\u540e\u7684\u7b2c\u4e8c\u51fb,\u662f\u66f4\u52a0\u51cc\u5389\u7684\u5f3a\u653b,\u53ea\u89c1\u5c11\u5973\u5939\u5e26\u7740\u540c\u6b3e\u7684\u9752\u8272\u5251\u8292,\u8eab\u5f62\u72b9\u5982\u4e00\u628a\u65ad\u94a2\u5229\u5203,\u4e00\u77ac\u95f4\u4fbf\u6252san\u3007\u6c3f\u53e6(\u4e03)IX\u5c4b\u2467\u7b98\u6251\u5411\u4e86\u773c\u524d\u7684\u5927\u6c49.
+位置标记=                                                  BBBBBBBBBBBBBBB          (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(50, 65)] | candidates=[] | protected=[(50, 65, '')] | gate1=['ItemCount'] | rejects=[]
+
+[10] 行17527 report=[9,22) raw=[10,22) final=[] TierC=0
+report_span=,\u4e03\u5f0d\u2476\u6faa\u901dIX\u59bb(\u4e09)\u8086 | 我方raw_span=\u4e03\u5f0d\u2476\u6faa\u901dIX\u59bb(\u4e09)\u8086
+原文行=  \u201c\u62cd\u5356\u884c\u7684\u5185\u5e55,\u4e03\u5f0d\u2476\u6faa\u901dIX\u59bb(\u4e09)\u8086\u5176\u5b9e\u6211\u77e5\u9053\u4e00\u90e8\u5206\u54e6.\u201d\u8fdc\u6ca7\u7075\u7728\u4e86\u7728\u773c\u775b,\u4e00\u8138\u65e0\u8f9c\u5730\u6253\u65ad\u4e86\u5979,\u201c\u5f88\u591a\u62cd\u5356\u54c1\u5176\u5b9e\u5546\u4f1a\u81ea\u5df1\u5728\u7269\u54c1\u6de1\u5b63\u5b58\u7684\u538b\u8d27,\u6240\u4ee5\u8fd9\u4e9b\u4e1c\u897f\u6240\u8c13\u7684\u5e95\u4ef7\u4e5f\u662f\u80fd\u8d5a\u4e0d\u5c11\u94b1\u7684.\u201d
+位置标记=         RBBBBBBBBBBBB                                                                          (R=report W=raw B=重叠)
+左侧缺失=, | 右侧缺失=
+raw全部=[(10, 22)] | candidates=[] | protected=[(10, 22, '')] | gate1=['ItemCount'] | rejects=[]
+
+[11] 行18333 report=[27,38) raw=[27,38) final=[] TierC=0
+report_span=\u662f\u5df4\u6c35\u78f7IX\u78f7\u248e\u8e74\u6342\u575d | 我方raw_span=\u662f\u5df4\u6c35\u78f7IX\u78f7\u248e\u8e74\u6342\u575d
+原文行=  \u5f53\u7136,\u65e0\u8bba\u662f\u8d4c\u77f3,\u8d4c\u94b1\u8fd8\u662f\u5176\u4ed6\u7684\u77ff\u77f3\u4e70\u5356,\u4e24\u4eba\u5176\u5b9e\u662f\u5df4\u6c35\u78f7IX\u78f7\u248e\u8e74\u6342\u575d\u6ca1\u4ec0\u4e48\u5174\u8da3\u7684.
+位置标记=                           BBBBBBBBBBB        (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(27, 38)] | candidates=[] | protected=[(27, 38, '')] | gate1=['ItemCount'] | rejects=[]
+
+[12] 行18433 report=[10,23) raw=[10,23) final=[] TierC=0
+report_span=\u628asan\u2299IX\u9716\u4e03\u6c3f\u4e94\u5427\u9e87 | 我方raw_span=\u628asan\u2299IX\u9716\u4e03\u6c3f\u4e94\u5427\u9e87
+原文行=  \u201c\u89c1\u4ed6\u4e00\u9762\u8fd8\u5f97\u7ed9\u628asan\u2299IX\u9716\u4e03\u6c3f\u4e94\u5427\u9e87\u9aa8\u5e01?\u201d
+位置标记=          BBBBBBBBBBBBB     (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(10, 23)] | candidates=[] | protected=[(10, 23, '')] | gate1=['ItemCount'] | rejects=[]
+
+[13] 行19596 report=[5,20) raw=[5,20) final=[] TierC=1
+report_span=\u5deb\u4e00\u5947(\u516b)baling\u6c14\u5218\u4f9d | 我方raw_span=\u5deb\u4e00\u5947(\u516b)baling\u6c14\u5218\u4f9d
+原文行=33.\u66b4\u529b\u5deb\u4e00\u5947(\u516b)baling\u6c14\u5218\u4f9d\u5c0f\u841d\u8389
+位置标记=     BBBBBBBBBBBBBBB    (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(5, 20)] | candidates=[(5, 20)] | protected=[(11, 17, '')] | gate1=['PureAscii'] | rejects=[]
+
+[14] 行22420 report=[0,15) raw=[0,15) final=[] TierC=1
+report_span= 1\u6dcb1\u5f03\u65af\u7269\u7396\u4fec\u5c31VIII  | 我方raw_span= 1\u6dcb1\u5f03\u65af\u7269\u7396\u4fec\u5c31VIII 
+原文行= 1\u6dcb1\u5f03\u65af\u7269\u7396\u4fec\u5c31VIII \u771f\u597d\u2026\u2026
+位置标记=BBBBBBBBBBBBBBB     (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(0, 15)] | candidates=[(0, 15)] | protected=[(10, 14, '')] | gate1=['PureAscii'] | rejects=[]
+
+[15] 行26444 report=[0,13) raw=[0,10) final=[] TierC=0
+report_span=\u75a4\u53c1\u53e6IX\u90bb\u6ce3\u63ea\u248c\u7238nan | 我方raw_span=\u75a4\u53c1\u53e6IX\u90bb\u6ce3\u63ea\u248c\u7238
+原文行=\u75a4\u53c1\u53e6IX\u90bb\u6ce3\u63ea\u248c\u7238nan\u9526  \u201c\u554a\u54a7\u54a7?\u201d
+位置标记=BBBBBBBBBBRRR          (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=nan
+raw全部=[(0, 10)] | candidates=[] | protected=[(0, 10, ''), (10, 13, '')] | gate1=['ItemCount', 'PureAscii'] | rejects=[]
+
+[16] 行29493 report=[0,12) raw=[3,12) final=[(3, 12)] TierC=0
+report_span=  \u800c\u6d41\u9675\u4f95\u5c14\u4e09\u901d\u248f\u575d\u248b | 我方raw_span=\u6d41\u9675\u4f95\u5c14\u4e09\u901d\u248f\u575d\u248b
+原文行=  \u800c\u6d41\u9675\u4f95\u5c14\u4e09\u901d\u248f\u575d\u248b\u6700\u540e,\u4e5f\u8fd8\u662f\u5979,\u83b7\u5f97\u4e86\u7075\u795e\u7684\u529b\u91cf,\u4ee5\u81ea\u8eab\u4e4b\u8eaf\u91cd\u5851\u6574\u7247\u5927\u5730,\u7ed9\u4e88\u5979\u8fd9\u8f88\u5b50\u6700\u7231\u62a4\u7684\u4eba,\u4e00\u4e2a\u65e0\u9700\u8003\u8651\u6b8b\u706b\u71ce\u539f\u7684\u672a\u6765.
+位置标记=RRRBBBBBBBBB                                                        (R=report W=raw B=重叠)
+左侧缺失=  \u800c | 右侧缺失=
+raw全部=[(3, 12)] | candidates=[(3, 12)] | protected=[] | gate1=[] | rejects=[]
+
+[17] 行35985 report=[55,67) raw=[55,67) final=[] TierC=0
+report_span=\u5cee\u2474\u2489\u6797\u248a\u2489OVII\u601d\u628a | 我方raw_span=\u5cee\u2474\u2489\u6797\u248a\u2489OVII\u601d\u628a
+原文行=  \u201c\u6211\u662f\u4e0d\u662f\u95ee\u4e86\u4e2a\u4e0d\u8be5\u95ee\u7684\u95ee\u9898?\u201d\u89c1\u5979\u4e00\u76f4\u90fd\u6ca1\u6709\u56de\u7b54,\u5955\u77b3\u77b3\u4e0d\u514d\u6709\u4e9b\u5c34\u5c2c,\u201c\u5927\u4eba\u7269\u7684\u60f3\u6cd5\u4e5f\u4e0d\u662f\u6211\u8fd9\u79cd\u5c0f\u4eba\u7269\u80fd\u5cee\u2474\u2489\u6797\u248a\u2489OVII\u601d\u628a\u63e3\u6d4b\u5f97\u4e86\u7684.\u201d
+位置标记=                                                       BBBBBBBBBBBB        (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(55, 67)] | candidates=[] | protected=[(55, 67, '')] | gate1=['EmoticonMirror'] | rejects=[]
+
+[18] 行37133 report=[4,17) raw=[4,17) final=[] TierC=0
+report_span=\u88e0\u8cb3IX\u6dcb\u5deb\u6563\u7d26\u6ce3\u5f02san | 我方raw_span=\u88e0\u8cb3IX\u6dcb\u5deb\u6563\u7d26\u6ce3\u5f02san
+原文行=  \u8fd8\u6709\u88e0\u8cb3IX\u6dcb\u5deb\u6563\u7d26\u6ce3\u5f02san\u4ec0\u4e48\u5f53\u521d\u6ca1\u6709\u6ce8\u610f\u5230\u7684\u5417?
+位置标记=    BBBBBBBBBBBBB             (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(4, 17)] | candidates=[] | protected=[(4, 17, '')] | gate1=['ItemCount'] | rejects=[]
+
+[19] 行40311 report=[44,59) raw=[44,59) final=[] TierC=0
+report_span=\u4e00\u88d9\u2460\u6797\u4eea\u6c14\u4fec(\u4e94)\u2490\u901dIX\u7390 | 我方raw_span=\u4e00\u88d9\u2460\u6797\u4eea\u6c14\u4fec(\u4e94)\u2490\u901dIX\u7390
+原文行=  \u867d\u7136\u65e0\u8bba\u600e\u4e48\u60f3\u90fd\u89c9\u5f97\u5f88\u4e0d\u53ef\u601d\u8bae,\u4f46\u662f,\u5018\u82e5\u6ca7\u6e9f\u5251\u4e3b\u5c31\u662f\u8863\u8317\u97f3\u7684\u8bdd,\u4ed6\u786e\u5b9e,\u65e0\u8bba\u5982\u4f55\u90fd\u4e00\u88d9\u2460\u6797\u4eea\u6c14\u4fec(\u4e94)\u2490\u901dIX\u7390\u5b9a\u4f1a\u9009\u62e9\u5e2e\u52a9\u5979.\u6ce3
+位置标记=                                            BBBBBBBBBBBBBBB          (R=report W=raw B=重叠)
+左侧缺失= | 右侧缺失=
+raw全部=[(44, 59)] | candidates=[] | protected=[(44, 59, '')] | gate1=['ItemCount'] | rejects=[]
+
+[20] 行42284 report=[14,27) raw=[19,27) final=[] TierC=1
+report_span=IIjiu\u3007\u65e0\u53c1ba\u6ce3\u8863\u886b | 我方raw_span=\u3007\u65e0\u53c1ba\u6ce3\u8863\u886b
+原文行=  \u201c\u8981\u662f\u88ab\u5b83\u85cf\u8d77\u6765nan\u9526IIjiu\u3007\u65e0\u53c1ba\u6ce3\u8863\u886b\u53ef\u5c31\u4e0d\u597d\u529e\u4e86\u3002\u201d
+位置标记=              RRRRRBBBBBBBB         (R=report W=raw B=重叠)
+左侧缺失=IIjiu | 右侧缺失=
+raw全部=[(19, 27)] | candidates=[(19, 27)] | protected=[(10, 13, ''), (14, 19, '')] | gate1=['PureAscii', 'PureAscii'] | rejects=[]
+
+20条样本类别分布
+raw与report完全相同=13；存在左右缺失=7；缺失字符总数=16
+  EDGE_PUNCT: 2
+  ASCII字母数字: 9
+  ZERO_WIDTH/Cf: 0
+  外文: 0
+  空白: 4
+  正常汉字: 1
+  其他: 0
+
+B2b抽样20条类别分布（辅助）
+raw与report完全相同=13；存在左右缺失=7；缺失字符总数=16
+  EDGE_PUNCT: 2
+  ASCII字母数字: 9
+  ZERO_WIDTH/Cf: 0
+  外文: 0
+  空白: 4
+  正常汉字: 1
+  其他: 0
+
+20条样本 raw相同后的去向: {'无final且protected重叠': 13}
+
+B2b抽样20条 raw相同后的去向: {'无final且protected重叠': 13}
+
+根因结论
+1. 20条中 raw 已与 report 相同的有 13 条；raw 上游边界已足够，缺口发生在其后的收缩/保护/复核/闸门，不能误记为扩展缺失，也不因此放宽 Gate。
+2. 真正有左右缺失的样本中，扩展/尾吸收相关字符（EDGE_PUNCT+ASCII字母数字+ZERO_WIDTH/Cf+外文+空白）=15，正常汉字=1，其他=0。
+3. 当前结果来自已实现 no_regrow 约束的双向扩展、双向尾吸收、重叠合并与 region 兜底后的复测；不得由该 raw 诊断直接推断词组收缩过度，也不得因此启用 B.2 相邻合并或放宽 Gate。

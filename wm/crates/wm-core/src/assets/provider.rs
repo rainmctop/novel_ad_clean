@@ -2,9 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use crate::assets::fingerprint::Fingerprint;
 use crate::error::{Error, Result};
+use crate::profile::cohesion::FastSet;
 
 /// 截断字表：候选枚举遇之立即 break。
 #[derive(Clone, Debug, Default)]
@@ -67,13 +69,144 @@ impl SuppSet {
     }
 }
 
+/// 词长 ≤6 的定长码点索引；每个码点占 21 位，精确且无分配。
+#[derive(Clone, Debug)]
+pub struct PhraseIndex {
+    by_len: [FastSet<u128>; 7],
+    common: FastSet<(char, char)>,
+}
+
+impl Default for PhraseIndex {
+    fn default() -> Self {
+        Self {
+            by_len: std::array::from_fn(|_| FastSet::default()),
+            common: FastSet::default(),
+        }
+    }
+}
+
 /// 词组表：P1..P4 分级，用于形态句法精确匹配与强边收束/扩展拦截。
 #[derive(Clone, Debug, Default)]
 pub struct PhraseTable {
+    /// 手写可信词组，同时作为 EDGE_COMMON_BIGRAMS 种子。
     pub p1: HashSet<String>,
     pub p2: HashSet<String>,
     pub p3: HashSet<String>,
     pub p4: HashSet<String>,
+    /// 首次匹配时构建；资产加载后只读。
+    #[doc(hidden)]
+    pub index: OnceLock<PhraseIndex>,
+}
+
+impl PhraseTable {
+    /// 解析资产用的极小 TOML 子集：`p1 = [ "词组", ... ]`，其余三级同理。
+    pub fn parse_toml(s: &str) -> Result<Self> {
+        let mut out = Self::default();
+        let mut section = 0usize;
+        for (lineno, raw) in s.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if line == "]" {
+                section = 0;
+                continue;
+            }
+            if matches!(line, "p1 = []" | "p2 = []" | "p3 = []" | "p4 = []") {
+                continue;
+            }
+            if let Some(rest) = line.strip_suffix('[') {
+                section = match rest.trim() {
+                    "p1 =" => 1,
+                    "p2 =" => 2,
+                    "p3 =" => 3,
+                    "p4 =" => 4,
+                    _ => return Err(Error::Asset(format!("phrases.toml:{}: 未知段", lineno + 1))),
+                };
+                continue;
+            }
+            let target = match section {
+                1 => &mut out.p1,
+                2 => &mut out.p2,
+                3 => &mut out.p3,
+                4 => &mut out.p4,
+                _ => {
+                    return Err(Error::Asset(format!(
+                        "phrases.toml:{}: 条目不在段内",
+                        lineno + 1
+                    )))
+                }
+            };
+            let literal = line.strip_suffix(',').unwrap_or(line);
+            let inner = literal
+                .strip_prefix('"')
+                .and_then(|v| v.strip_suffix('"'))
+                .ok_or_else(|| Error::Asset(format!("phrases.toml:{}: 需要字符串", lineno + 1)))?;
+            let mut phrase = String::new();
+            let mut chars = inner.chars();
+            while let Some(c) = chars.next() {
+                if c != '\\' {
+                    phrase.push(c);
+                    continue;
+                }
+                match chars.next() {
+                    Some('"') => phrase.push('"'),
+                    Some('\\') => phrase.push('\\'),
+                    Some('n') => phrase.push('\n'),
+                    Some('r') => phrase.push('\r'),
+                    Some('t') => phrase.push('\t'),
+                    _ => {
+                        return Err(Error::Asset(format!(
+                            "phrases.toml:{}: 非法转义",
+                            lineno + 1
+                        )))
+                    }
+                }
+            }
+            target.insert(phrase);
+        }
+        Ok(out)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        [&self.p1, &self.p2, &self.p3, &self.p4]
+            .into_iter()
+            .flat_map(|set| set.iter().map(String::as_str))
+    }
+
+    pub(crate) fn index(&self) -> &PhraseIndex {
+        self.index.get_or_init(|| {
+            let mut index = PhraseIndex::default();
+            for phrase in self.iter() {
+                let mut len = 0usize;
+                let mut key = 0u128;
+                for c in phrase.chars() {
+                    if len < 6 {
+                        key |= (c as u128) << (len * 21);
+                    }
+                    len += 1;
+                }
+                if (2..=6).contains(&len) {
+                    index.by_len[len].insert(key);
+                }
+            }
+            for phrase in &self.p1 {
+                let mut chars = phrase.chars();
+                if let (Some(a), Some(b), None) = (chars.next(), chars.next(), chars.next()) {
+                    index.common.insert((a, b));
+                }
+            }
+            index
+        })
+    }
+
+    pub(crate) fn matches_packed(&self, len: usize, key: u128) -> bool {
+        self.index().by_len[len].contains(&key)
+    }
+
+    pub(crate) fn is_common_bigram(&self, a: char, b: char) -> bool {
+        self.index().common.contains(&(a, b))
+    }
 }
 
 /// 同音字表：常用同音字（st=1，不可锚）与标准/异体数词。

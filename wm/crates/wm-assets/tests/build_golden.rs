@@ -85,7 +85,11 @@ fn locate(line: &str, deleted: &str, ctx: &str) -> Option<(usize, usize)> {
         let pre = &ctx[..a];
         let rest = &ctx[a + 3..]; // 跳过 ⟦ (3 字节)
         let suf = rest.split('⟧').next().unwrap_or("");
-        let ps = if pre.is_empty() { Some(0) } else { line.find(pre) };
+        let ps = if pre.is_empty() {
+            Some(0)
+        } else {
+            line.find(pre)
+        };
         if let Some(ps) = ps {
             let start_b = ps + pre.len();
             let s = cp(&line[..start_b]);
@@ -120,9 +124,7 @@ fn hits_gate1_fp(
     }
     g1.protected.iter().any(|h| {
         let (hs, he) = (h.start as usize, h.end as usize);
-        hs < e
-            && he > s
-            && !(h.reason == ProtectReason::PureAscii && (homo >= 3 || has_brand))
+        hs < e && he > s && !(h.reason == ProtectReason::PureAscii && (homo >= 3 || has_brand))
     })
 }
 
@@ -147,6 +149,7 @@ fn jstr(s: &str) -> String {
     o
 }
 
+#[derive(Default)]
 struct Stats {
     total: usize,
     located: usize,
@@ -156,30 +159,6 @@ struct Stats {
     cond2: usize,
     cond3: usize,
     kept: usize,
-}
-
-impl Default for Stats {
-    fn default() -> Self {
-        Self {
-            total: 0,
-            located: 0,
-            cond1: 0,
-            cond5: 0,
-            cond4: 0,
-            cond2: 0,
-            cond3: 0,
-            kept: 0,
-        }
-    }
-}
-
-/// 候选（已定位）用于筛选。
-struct Cand {
-    line_text: String,
-    s: usize,
-    e: usize,
-    source_book: String,
-    source_line: usize,
 }
 
 /// 生成 golden_wm 行（返回 JSONL 文本 + 统计）。
@@ -192,8 +171,10 @@ fn gen_wm(
 ) -> (String, Stats) {
     let lines: Vec<&str> = book.split('\n').collect();
     let entries = parse_report(report);
-    let mut st = Stats::default();
-    st.total = entries.len();
+    let mut st = Stats {
+        total: entries.len(),
+        ..Default::default()
+    };
     let mut out = String::new();
     let mut id = 0usize;
     let mut seen: HashSet<(String, usize, usize)> = HashSet::new();
@@ -232,7 +213,9 @@ fn gen_wm(
         }
         // 条件 3：含 ≥1 编码数字/罗马字形/异体字母 或 数字流命中白名单
         let sig = review::analyze_span(&chars, s, e);
-        let wl_hit = whitelist.iter().any(|w| review::whitelist_match(&sig.digits, w));
+        let wl_hit = whitelist
+            .iter()
+            .any(|w| review::whitelist_match(&sig.digits, w));
         if sig.exotic == 0 && !wl_hit {
             st.cond3 += 1;
             continue;
@@ -302,10 +285,7 @@ fn read(path: &str) -> String {
 }
 
 fn out_path(name: &str) -> String {
-    format!(
-        "{}/../../tests/fixtures/{name}",
-        env!("CARGO_MANIFEST_DIR")
-    )
+    format!("{}/../../tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
 #[test]
@@ -317,7 +297,12 @@ fn gen_golden() {
     let wl = assets.whitelist.entries.clone();
     // 白名单同时用于 A 分支比对（含品牌锚点无害）。
     let _ = review::gate
-        as fn(&[Sch], usize, usize, &HashSet<String>) -> (wm_core::report::Tier, review::SpanSignals);
+        as fn(
+            &[Sch],
+            usize,
+            usize,
+            &HashSet<String>,
+        ) -> (wm_core::report::Tier, review::SpanSignals);
 
     let mut wm_json = String::new();
     let mut total = 0usize;

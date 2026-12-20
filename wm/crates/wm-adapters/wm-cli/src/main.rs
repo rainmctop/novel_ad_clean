@@ -19,8 +19,10 @@ struct LineRec {
     score: f32,
     suspect: bool,
     raw: Vec<(u32, u32, String)>,
+    regions: Vec<(u32, u32, String)>,
     candidates: Vec<(u32, u32, String)>,
     final_spans: Vec<(u32, u32, String)>,
+    tier_c_count: u32,
     protected: Vec<(u32, u32, String)>,
     gate1: Vec<String>,
     rejects: Vec<String>,
@@ -144,10 +146,21 @@ fn run_scan(
     let mut t_rec = std::time::Duration::ZERO;
 
     let mut engine = ScoreEngine::default();
+    engine.annotate_cfg = cfg.annotate.clone();
     if let Some(t) = threshold {
         engine.threshold = t;
     }
     engine.whitelist = assets.whitelist.entries.clone();
+    let t_profile_start = std::time::Instant::now();
+    let profile = wm_core::profile::pass_a::analyze(
+        &corpus.text,
+        &corpus.shadow,
+        &corpus.lines,
+        &cfg,
+        &engine,
+    )
+    .map_err(|e| format!("画像分析失败：{e}"))?;
+    let t_profile = t_profile_start.elapsed();
 
     let shadow = &corpus.shadow;
     let lines = &corpus.lines;
@@ -203,7 +216,7 @@ fn run_scan(
         };
         let out = {
             let _t = std::time::Instant::now();
-            let o = engine.score_line(&ctx);
+            let o = engine.score_line(&ctx, &assets, &profile);
             t_score += _t.elapsed();
             o
         };
@@ -245,8 +258,9 @@ fn run_scan(
 
     let elapsed = t0.elapsed();
     eprintln!(
-        "[TIMING] prepare(ms)={:.3} score(ms)={:.3} rec(ms)={:.3}",
+        "[TIMING] prepare(ms)={:.3} profile(ms)={:.3} score(ms)={:.3} rec(ms)={:.3}",
         t_prepare.as_secs_f64() * 1000.0,
+        t_profile.as_secs_f64() * 1000.0,
         t_score.as_secs_f64() * 1000.0,
         t_rec.as_secs_f64() * 1000.0
     );
@@ -282,7 +296,18 @@ fn run_scan(
     if want_profile {
         let density = summary.suspect_lines as f64 / summary.total_lines.max(1) as f64;
         let (mode_diff, mode_ratio) = period_mode(&suspect_line_nos);
-        println!("\n==== 画像草稿 ====");
+        println!("\n==== 画像 ====");
+        println!("运行模式              : {:?}", profile.mode);
+        println!(
+            "Pass A 密度/周期       : {:.4} / {:.4}",
+            profile.density, profile.period_ratio
+        );
+        println!(
+            "词组表                : 手写={} 自统计凝聚={} 扩展保护新增={}",
+            assets.phrases.iter().count(),
+            profile.cohesion.cohesive.len(),
+            profile.cohesion.common.len()
+        );
         println!("注入密度(嫌疑行/总行) : {density:.4}");
         println!("行号差分众数          : {mode_diff} (占比 {mode_ratio:.4})");
         println!(
@@ -313,6 +338,7 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
             .collect()
     };
     let raw = to_pairs(&out.raw_candidates);
+    let regions = to_pairs(&out.regions);
     let candidates = to_pairs(&out.candidates);
     let final_spans = to_pairs(&out.final_spans);
     let protected: Vec<(u32, u32, String)> = out
@@ -353,8 +379,10 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
         score: out.detail.score,
         suspect: out.suspect,
         raw,
+        regions,
         candidates,
         final_spans,
+        tier_c_count: out.tier_c_count,
         protected,
         gate1,
         rejects,
@@ -475,8 +503,10 @@ fn to_json(book: &str, summary: &Summary, recs: &[LineRec], ns_per_char: f64) ->
             r.no, r.score, r.suspect
         );
         write_spans(&mut out, "raw_candidates", &r.raw);
+        write_spans(&mut out, "regions", &r.regions);
         write_spans(&mut out, "candidates", &r.candidates);
         write_spans(&mut out, "final_spans", &r.final_spans);
+        let _ = write!(out, ", \"tier_c_count\": {}", r.tier_c_count);
         write_spans(&mut out, "protected", &r.protected);
         let _ = write!(out, ", \"rejects\": [");
         for (j, jr) in r.rejects.iter().enumerate() {

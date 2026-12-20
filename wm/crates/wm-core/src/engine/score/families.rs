@@ -44,15 +44,21 @@ pub const LIAO_CHARS: &[char] = &[
 
 /// 站点词组（逐字容 sep(0..1)）。
 pub const SITE_PHRASES: &[&str] = &["小说网", "最新章节", "月费群", ".com"];
+const SITE_PHRASE_CHARS: &[&[char]] = &[
+    &['小', '说', '网'],
+    &['最', '新', '章', '节'],
+    &['月', '费', '群'],
+    &['.', 'c', 'o', 'm'],
+];
 
-/// 罗马数字核心（按首字母分派；需词边界）。
-const ROMAN_I: &[&str] = &["iii", "ii", "iv", "ix", "i"];
-const ROMAN_V: &[&str] = &["viii", "vii", "vi", "v"];
+/// 罗马数字核心（按首字母分派；需词边界）。权威表没有单字 I/V。
+const ROMAN_I: &[&str] = &["iii", "ii", "iv", "ix"];
+const ROMAN_V: &[&str] = &["viii", "vii", "vi"];
 
-/// 词边界排除类：`a-zA-HJ-UWYZ`（即 ASCII 字母去掉 I/V）。
+/// `_NO_RN_CLS` 在 `re.IGNORECASE` 下覆盖全部 ASCII 字母（含 I/V）。
 #[inline]
 fn is_rn_cls(c: char) -> bool {
-    c.is_ascii_alphabetic() && !matches!(c.to_ascii_uppercase(), 'I' | 'V')
+    c.is_ascii_alphabetic()
 }
 
 /// 取第 `i` 个可见字符：`folded` 决定用折叠形还是原形。
@@ -185,20 +191,33 @@ fn push(out: &mut Vec<RegexHit>, family: RegexFamily, start: usize, end: usize) 
     });
 }
 
-/// 「左单元 + sep(0..4) + 右单元」扫描（Brand/Lingmeng/Qunliao/Shoufa 共用）。
+#[derive(Default)]
+pub(crate) struct FamilyScratch {
+    brand: Vec<u32>,
+    month: Vec<u32>,
+    lingmeng: Vec<u32>,
+    qunliao: Vec<u32>,
+    shoufa: Vec<u32>,
+    site: [Vec<u32>; 4],
+}
+
+/// 「左单元 + sep(0..=max_seps) + 右单元」扫描（Brand/Lingmeng/Qunliao/Shoufa 共用）。
 #[allow(clippy::too_many_arguments)] // 左/右单元各需「字集 + 字面量」，族间参数差异大，拆结构体反而低可读。
 fn scan_pair(
     chars: &[Sch],
+    positions: &[u32],
     left_set: &CharSet,
     left_lit: &str,
     right_set: &CharSet,
     right_lit: &str,
     family: RegexFamily,
+    max_seps: usize,
     folded: bool,
     out: &mut Vec<RegexHit>,
 ) {
     let n = chars.len();
-    for i in 0..n {
+    for &pos in positions {
+        let i = pos as usize;
         let Some(mut k) = match_unit(chars, i, left_set, left_lit, folded) else {
             continue;
         };
@@ -208,7 +227,7 @@ fn scan_pair(
                 push(out, family, i, end);
                 break;
             }
-            if k < n && seps < 4 && is_sep_char(get(chars, k, folded)) {
+            if k < n && seps < max_seps && is_sep_char(get(chars, k, folded)) {
                 k += 1;
                 seps += 1;
             } else {
@@ -219,32 +238,27 @@ fn scan_pair(
 }
 
 /// Site 族：词组逐字容 sep(0..1)。
-fn scan_site(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
+fn scan_site(chars: &[Sch], positions: &[u32], p: &[char], folded: bool, out: &mut Vec<RegexHit>) {
     let n = chars.len();
-    for phrase in SITE_PHRASES {
-        let p: Vec<char> = phrase.chars().collect();
-        for i in 0..n {
-            if get(chars, i, folded) != p[0] {
-                continue;
+    for &pos in positions {
+        let i = pos as usize;
+        let mut k = i + 1;
+        let mut ok = true;
+        for &pc in &p[1..] {
+            if k < n && get(chars, k, folded) == pc {
+                k += 1;
+            } else if k + 1 < n
+                && is_sep_char(get(chars, k, folded))
+                && get(chars, k + 1, folded) == pc
+            {
+                k += 2;
+            } else {
+                ok = false;
+                break;
             }
-            let mut k = i + 1;
-            let mut ok = true;
-            for &pc in &p[1..] {
-                if k < n && get(chars, k, folded) == pc {
-                    k += 1;
-                } else if k + 1 < n
-                    && is_sep_char(get(chars, k, folded))
-                    && get(chars, k + 1, folded) == pc
-                {
-                    k += 2;
-                } else {
-                    ok = false;
-                    break;
-                }
-            }
-            if ok {
-                push(out, RegexFamily::Site, i, k);
-            }
+        }
+        if ok {
+            push(out, RegexFamily::Site, i, k);
         }
     }
 }
@@ -259,15 +273,18 @@ fn scan_pinyin(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
             'l' => &["liu", "liao", "ling"],
             'q' => &["qun", "qi"],
             's' => &["san", "si"],
-            'y' => &["yue", "yi"],
+            'y' => &["yi"],
             'w' => &["wu"],
             'b' => &["ba"],
             'e' => &["er"],
+            'x' => &["xer"],
             _ => &[],
         };
+        // 权威的 er/ba 两条不带词边界；其余（含 Xer）均带边界。
+        let unbounded = matches!(c, 'b' | 'e');
         for py in cands {
             if let Some(end) = match_lit(chars, i, py, folded) {
-                if boundary_ok(chars, i, end, folded) {
+                if unbounded || boundary_ok(chars, i, end, folded) {
                     push(out, RegexFamily::PinyinDigit, i, end);
                 }
             }
@@ -326,69 +343,204 @@ fn scan_whitespace(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
 
 /// 扫描全部族（`whitespace` 由配置开关控制，`folded` 选择折叠形）。
 pub fn scan_all(chars: &[Sch], folded: bool, whitespace: bool, out: &mut Vec<RegexHit>) {
+    scan_all_with_scratch(
+        chars,
+        folded,
+        whitespace,
+        out,
+        &mut FamilyScratch::default(),
+    );
+}
+
+pub(crate) fn scan_all_with_scratch(
+    chars: &[Sch],
+    folded: bool,
+    whitespace: bool,
+    out: &mut Vec<RegexHit>,
+    scratch: &mut FamilyScratch,
+) {
+    scratch.brand.clear();
+    scratch.month.clear();
+    scratch.lingmeng.clear();
+    scratch.qunliao.clear();
+    scratch.shoufa.clear();
+    for positions in &mut scratch.site {
+        positions.clear();
+    }
+    let mut pinyin = false;
+    let mut roman = false;
+    let mut has_space = false;
+    let yue = set_yue();
+    let yue_char = set_yue_char();
+    let ling = set_ling();
+    let qun = set_qun();
+    let shou = set_shou();
+    for i in 0..chars.len() {
+        let c = get(chars, i, folded);
+        let lower = c.to_ascii_lowercase();
+        if yue.contains(c) || lower == 'y' {
+            scratch.brand.push(i as u32);
+        }
+        if yue_char.contains(c) || lower == 'y' {
+            scratch.month.push(i as u32);
+        }
+        if ling.contains(c) || lower == 'l' {
+            scratch.lingmeng.push(i as u32);
+        }
+        if qun.contains(c) || lower == 'q' {
+            scratch.qunliao.push(i as u32);
+        }
+        if shou.contains(c) {
+            scratch.shoufa.push(i as u32);
+        }
+        match c {
+            '小' => scratch.site[0].push(i as u32),
+            '最' => scratch.site[1].push(i as u32),
+            '月' => scratch.site[2].push(i as u32),
+            '.' => scratch.site[3].push(i as u32),
+            _ => {}
+        }
+        pinyin |= matches!(lower, 'j' | 'l' | 'q' | 's' | 'y' | 'w' | 'b' | 'e' | 'x');
+        roman |= matches!(lower, 'i' | 'v');
+        has_space |= c == ' ';
+    }
+
     // Brand p1: YUE_CHARS + sep(0..4) + YI_CHARS
-    scan_pair(
-        chars,
-        set_yue(),
-        "yue",
-        set_yi(),
-        "yi",
-        RegexFamily::Brand,
-        folded,
-        out,
-    );
-    // Brand p2: YUE_CHAR（月，独立主锚）+ sep(0..4) + YI_CHARS
-    scan_pair(
-        chars,
-        set_yue_char(),
-        "yue",
-        set_yi(),
-        "yi",
-        RegexFamily::Brand,
-        folded,
-        out,
-    );
-    scan_pair(
-        chars,
-        set_ling(),
-        "ling",
-        set_meng(),
-        "meng",
-        RegexFamily::Lingmeng,
-        folded,
-        out,
-    );
-    scan_pair(
-        chars,
-        set_qun(),
-        "qun",
-        set_liao(),
-        "liao",
-        RegexFamily::Qunliao,
-        folded,
-        out,
-    );
-    scan_pair(
-        chars,
-        set_shou(),
-        "",
-        set_fa(),
-        "",
-        RegexFamily::Shoufa,
-        folded,
-        out,
-    );
-    scan_site(chars, folded, out);
-    scan_pinyin(chars, folded, out);
-    scan_roman(chars, folded, out);
-    if whitespace {
+    if !scratch.brand.is_empty() || !scratch.month.is_empty() {
+        scan_pair(
+            chars,
+            &scratch.brand,
+            set_yue(),
+            "yue",
+            set_yi(),
+            "yi",
+            RegexFamily::Brand,
+            4,
+            folded,
+            out,
+        );
+        // Brand p2: 月独立主锚 + sep(0..3) + YI_CHARS。
+        scan_pair(
+            chars,
+            &scratch.month,
+            set_yue_char(),
+            "yue",
+            set_yi(),
+            "yi",
+            RegexFamily::Brand,
+            3,
+            folded,
+            out,
+        );
+    }
+    if !scratch.lingmeng.is_empty() {
+        scan_pair(
+            chars,
+            &scratch.lingmeng,
+            set_ling(),
+            "ling",
+            set_meng(),
+            "meng",
+            RegexFamily::Lingmeng,
+            4,
+            folded,
+            out,
+        );
+    }
+    if !scratch.qunliao.is_empty() {
+        scan_pair(
+            chars,
+            &scratch.qunliao,
+            set_qun(),
+            "qun",
+            set_liao(),
+            "liao",
+            RegexFamily::Qunliao,
+            4,
+            folded,
+            out,
+        );
+    }
+    if !scratch.shoufa.is_empty() {
+        scan_pair(
+            chars,
+            &scratch.shoufa,
+            set_shou(),
+            "",
+            set_fa(),
+            "",
+            RegexFamily::Shoufa,
+            4,
+            folded,
+            out,
+        );
+    }
+    for (phrase, positions) in SITE_PHRASE_CHARS.iter().zip(&scratch.site) {
+        scan_site(chars, positions, phrase, folded, out);
+    }
+    if pinyin {
+        scan_pinyin(chars, folded, out);
+    }
+    if roman {
+        scan_roman(chars, folded, out);
+    }
+    if whitespace && has_space {
         scan_whitespace(chars, folded, out);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_sep_char;
+    use super::{is_sep_char, scan_all};
+    use crate::corpus::{bmp::testdata::tables, shadow::Shadow};
+    use crate::engine::RegexFamily;
+
+    fn has_brand(text: &str) -> bool {
+        let sh = Shadow::build(text, &tables());
+        let mut hits = Vec::new();
+        scan_all(&sh.chars, false, true, &mut hits);
+        hits.iter().any(|h| h.family == RegexFamily::Brand)
+    }
+
+    fn family_spans(text: &str, family: RegexFamily) -> Vec<(u32, u32)> {
+        let sh = Shadow::build(text, &tables());
+        let mut hits = Vec::new();
+        scan_all(&sh.chars, false, true, &mut hits);
+        hits.iter()
+            .filter(|h| h.family == family)
+            .map(|h| (h.start, h.end))
+            .collect()
+    }
+
+    #[test]
+    fn roman_requires_complete_bounded_token() {
+        assert_eq!(
+            family_spans("VIII", RegexFamily::Roman),
+            vec![(0, 4)],
+            "不得产生 VIII/VII/VI 嵌套前缀"
+        );
+        assert!(family_spans("I V", RegexFamily::Roman).is_empty());
+    }
+
+    #[test]
+    fn pinyin_boundaries_match_authority() {
+        assert_eq!(
+            family_spans("tower", RegexFamily::PinyinDigit),
+            vec![(3, 5)],
+            "er 在权威正则中不带边界"
+        );
+        assert_eq!(
+            family_spans("babel", RegexFamily::PinyinDigit),
+            vec![(0, 2)],
+            "ba 在权威正则中不带边界"
+        );
+        assert!(family_spans("yiyi", RegexFamily::PinyinDigit).is_empty());
+        assert!(family_spans("yue", RegexFamily::PinyinDigit).is_empty());
+        assert_eq!(
+            family_spans("xer", RegexFamily::PinyinDigit),
+            vec![(0, 3), (1, 3)]
+        );
+    }
 
     /// H4：`YUE_SEP` 必须排除完整 CJK，否则「月色已晚」会穿透（`色` 被当分隔符）。
     #[test]
@@ -399,4 +551,14 @@ mod tests {
         assert!(is_sep_char('-'), "'-' 是分隔符");
         assert!(is_sep_char(' '), "空格是分隔符");
     }
+
+    #[test]
+    fn yue_char_has_independent_three_sep_limit() {
+        assert!(has_brand("月---漪"));
+        assert!(!has_brand("月----漪"));
+        assert!(has_brand("玥----漪"), "YUE_CHARS 仍允许四个分隔符");
+        assert!(!YUE_CHARS.contains(&'月'));
+    }
+
+    use super::YUE_CHARS;
 }

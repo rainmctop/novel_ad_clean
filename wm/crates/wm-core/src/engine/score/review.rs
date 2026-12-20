@@ -11,6 +11,7 @@
 
 use std::collections::HashSet;
 
+use crate::config::AnnotateConfig;
 use crate::corpus::shadow::{Class, Sch};
 use crate::engine::score::contrib::{
     is_cjk_text_punct, is_foreign_alpha, is_normal_cjk, is_strong,
@@ -113,6 +114,55 @@ pub fn review_spans(
     regions: &[(usize, usize)],
     rejects_max: usize,
 ) -> (Vec<ReviewedSpan>, Vec<Reject>) {
+    review_spans_with(
+        chars,
+        spans,
+        region_mask,
+        regions,
+        rejects_max,
+        &AnnotateConfig::default(),
+        shrink_ab,
+    )
+}
+
+/// 使用调用方提供的完整收缩规则复核；复核口径在本函数唯一实现。
+pub(crate) fn review_spans_with<F>(
+    chars: &[Sch],
+    spans: &[(usize, usize)],
+    region_mask: &[bool],
+    regions: &[(usize, usize)],
+    rejects_max: usize,
+    cfg: &AnnotateConfig,
+    mut shrink: F,
+) -> (Vec<ReviewedSpan>, Vec<Reject>)
+where
+    F: FnMut(&[Sch], usize, usize, &[bool]) -> (usize, usize),
+{
+    let shrunk: Vec<(usize, usize)> = spans
+        .iter()
+        .map(|&(s, e)| shrink(chars, s, e, region_mask))
+        .collect();
+    review_pre_shrunk(
+        chars,
+        spans,
+        &shrunk,
+        region_mask,
+        regions,
+        rejects_max,
+        cfg,
+    )
+}
+
+/// 对已完成有序收缩的候选执行统一复核，避免 annotate 重复跑词组规则。
+pub(crate) fn review_pre_shrunk(
+    chars: &[Sch],
+    spans: &[(usize, usize)],
+    shrunk: &[(usize, usize)],
+    region_mask: &[bool],
+    regions: &[(usize, usize)],
+    rejects_max: usize,
+    cfg: &AnnotateConfig,
+) -> (Vec<ReviewedSpan>, Vec<Reject>) {
     let n = chars.len();
     // 快路径：无候选可复核时，直接返回（省去每行两条 O(n) 前缀和的构建）。
     if spans.is_empty() {
@@ -129,22 +179,29 @@ pub fn review_spans(
 
     let mut kept: Vec<ReviewedSpan> = Vec::with_capacity(spans.len());
     let mut rejects: Vec<Reject> = Vec::new();
-    for &(s, e) in spans {
-        let (ns, ne) = shrink_ab(chars, s, e, region_mask);
+    for (idx, &(s, e)) in spans.iter().enumerate() {
+        let (ns, ne) = shrunk[idx];
         let has_regex_in_span = regions.iter().any(|&(rs, re)| ns <= rs && ne >= re);
         let foreign = foreign_prefix[ne] - foreign_prefix[ns];
         let special_in_span = has_regex_in_span || foreign >= 3;
         let ws = ad_prefix[ne] - ad_prefix[ns];
-        let (keep, reason) = if !special_in_span && ws < 3 {
+        let (keep, reason) = if !special_in_span && ws < cfg.review_min_strong {
             (
                 false,
                 Some((
                     RejectReason::LowStrong,
-                    format!("强字复核: 收缩后仅{ws}个强字(<3)且无正则/外文证据"),
+                    format!(
+                        "强字复核: 收缩后仅{ws}个强字(<{})且无正则/外文证据",
+                        cfg.review_min_strong
+                    ),
                 )),
             )
         } else {
-            let min_keep = if has_regex_in_span { 2 } else { 5 };
+            let min_keep = if has_regex_in_span {
+                cfg.min_keep_regex
+            } else {
+                cfg.min_keep_plain
+            } as usize;
             if ne - ns >= min_keep {
                 (true, None)
             } else {
@@ -283,7 +340,8 @@ pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
             let mut matched = false;
             for &(py, val) in PY_VALUES {
                 if let Some(end) = match_lit(chars, i, py) {
-                    if boundary_ok(chars, i, end) && end <= e {
+                    let unbounded = matches!(py, "er" | "ba");
+                    if (unbounded || boundary_ok(chars, i, end)) && end <= e {
                         sig.digit_len += 1;
                         sig.exotic += 1; // 拼音字形
                         if let Some(v) = val {
@@ -347,19 +405,45 @@ fn cls_nonscii_signal(sch: &Sch) -> bool {
 
 /// 加固闸门判定（§2.3），返回 `(tier, signals)`。
 ///
-/// - A 分支：数字流命中白名单群号（Exact / Subseq 诱饵≤3 / Repair 汉明≤1）。
-/// - B 分支：`digit_len≥5` 且 `exotic≥2` 且 (`brand` 或 `cjk_homo≥3`)。
+/// - A：数字流命中白名单群号（Exact / Subseq 诱饵≤3 / Repair 汉明≤1）→ A。
+/// - B：`digit_len≥5` 且 `exotic≥2` 且 (`brand` 或 `cjk_homo≥3`) → B。
+/// - C：`cjk_homo≥4`、`eff_len≥8`、`strong_ratio≥0.5` 且未受保护 → B。
 pub fn gate(
     chars: &[Sch],
     ns: usize,
     ne: usize,
     whitelist: &HashSet<String>,
 ) -> (Tier, SpanSignals) {
+    gate_with_protected(chars, ns, ne, whitelist, false)
+}
+
+/// 带候选保护状态的完整加固闸门；C 分支的 `!protected` 不可省略。
+pub fn gate_with_protected(
+    chars: &[Sch],
+    ns: usize,
+    ne: usize,
+    whitelist: &HashSet<String>,
+    protected: bool,
+) -> (Tier, SpanSignals) {
     let sig = analyze_span(chars, ns, ne);
     if whitelist.iter().any(|w| whitelist_match(&sig.digits, w)) {
-        return (Tier::B, sig);
+        return (Tier::A, sig);
     }
     if sig.digit_len >= 5 && sig.exotic >= 2 && (sig.brand || sig.cjk_homo >= 3) {
+        return (Tier::B, sig);
+    }
+    let mut eff_len = 0u32;
+    let mut strong = 0u32;
+    let mut prev_ws = false;
+    for sch in &chars[ns..ne] {
+        let ws = sch.orig.is_whitespace();
+        if !ws || !prev_ws {
+            eff_len += 1;
+        }
+        prev_ws = ws;
+        strong += u32::from(is_strong(sch));
+    }
+    if !protected && sig.cjk_homo >= 4 && eff_len >= 8 && strong * 2 >= eff_len {
         return (Tier::B, sig);
     }
     (Tier::C, sig)
@@ -458,6 +542,38 @@ mod tests {
         assert_eq!(sig.exotic, 2, "exotic={}", sig.exotic);
         assert_eq!(sig.cjk_homo, 4);
         assert_eq!(t, Tier::B);
+    }
+
+    #[test]
+    fn gate_accepts_adjacent_roman_tokens() {
+        let chars = build("把VI磷児侕III斯玐VIII俬");
+        let (tier, sig) = gate(&chars, 0, chars.len(), &empty_wl());
+        assert_eq!(tier, Tier::B, "signals={sig:?}");
+    }
+
+    #[test]
+    fn gate_er_token_does_not_require_word_boundary() {
+        let chars = build("壹erOsan貳邻VII私巴");
+        let (tier, sig) = gate(&chars, 0, chars.len(), &empty_wl());
+        assert_eq!(tier, Tier::B, "signals={sig:?}");
+    }
+
+    #[test]
+    fn gate_c_accepts_unprotected_dense_cjk() {
+        let chars = build("医磷亦弃④吴就事蹴吧");
+        let wl = empty_wl();
+        let (tier, sig) = gate_with_protected(&chars, 0, chars.len(), &wl, false);
+        assert_eq!(tier, Tier::B, "signals={sig:?}");
+        let (tier, _) = gate_with_protected(&chars, 0, chars.len(), &wl, true);
+        assert_eq!(tier, Tier::C, "protected 必须否决 C 分支");
+    }
+
+    #[test]
+    fn whitelist_a_branch_is_tier_a() {
+        let chars = build("令斯IX祁san司");
+        let wl = HashSet::from(["049734".to_string()]);
+        let (tier, _) = gate(&chars, 0, chars.len(), &wl);
+        assert_eq!(tier, Tier::A);
     }
 
     #[test]
