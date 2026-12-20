@@ -421,10 +421,40 @@ pub fn gate(
     (tier_for(&sig, whitelist), sig)
 }
 
+/// 白名单匹配种类（S3：Repair 不再享有 A 级短路）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WlKind {
+    /// 未命中。
+    None,
+    /// 精确相等。
+    Exact,
+    /// 群号为数字流子序列（诱饵 ≤3）。
+    Subseq,
+    /// 等长汉明 ≤1（len ≥8）。
+    RepairSame,
+    /// 流比群号恰缺 1 位（群号 ≥7 位）。
+    RepairMissing,
+}
+
 /// 对已就最终区间计算的信号执行 A/B/C 三分支。
 pub fn tier_for(sig: &SpanSignals, whitelist: &HashSet<String>) -> Tier {
-    if whitelist.iter().any(|w| whitelist_match(&sig.digits, w)) {
+    let mut best = WlKind::None;
+    for w in whitelist {
+        let k = whitelist_kind(&sig.digits, w);
+        best = match (best, k) {
+            (WlKind::Exact, _) | (_, WlKind::Exact) => WlKind::Exact,
+            (WlKind::Subseq, _) | (_, WlKind::Subseq) => WlKind::Subseq,
+            (WlKind::RepairSame, _) | (_, WlKind::RepairSame) => WlKind::RepairSame,
+            (WlKind::RepairMissing, _) | (_, WlKind::RepairMissing) => WlKind::RepairMissing,
+            _ => WlKind::None,
+        };
+    }
+    // A 级仅限 Exact / Subseq；Repair 降为 B 级且要求 homo≥3。
+    if matches!(best, WlKind::Exact | WlKind::Subseq) {
         return Tier::A;
+    }
+    if matches!(best, WlKind::RepairSame | WlKind::RepairMissing) && sig.cjk_homo >= 3 {
+        return Tier::B;
     }
     if sig.digit_len >= 5 && sig.exotic >= 2 && (sig.brand || sig.cjk_homo >= 3) {
         return Tier::B;
@@ -436,15 +466,15 @@ pub fn tier_for(sig: &SpanSignals, whitelist: &HashSet<String>) -> Tier {
     Tier::C
 }
 
-/// 数字流 vs 白名单群号：Exact / Subseq（诱饵 ≤3）/ Repair（等长汉明 ≤1）。
-pub fn whitelist_match(digits: &str, pat: &str) -> bool {
+/// 数字流 vs 白名单群号：Exact / Subseq（诱饵 ≤3）/ Repair（等长汉明 ≤1 / 缺 1 位）。
+pub fn whitelist_kind(digits: &str, pat: &str) -> WlKind {
     if pat.is_empty() || !pat.bytes().all(|b| b.is_ascii_digit()) {
-        return false;
+        return WlKind::None;
     }
     let a: Vec<u8> = digits.bytes().collect();
     let b: Vec<u8> = pat.bytes().collect();
     if a == b {
-        return true;
+        return WlKind::Exact;
     }
     // Subseq：pat 为 digits 的子序列，去掉的诱饵位数 ≤3。
     if b.len() <= a.len() && b.len() + 3 >= a.len() {
@@ -455,17 +485,34 @@ pub fn whitelist_match(digits: &str, pat: &str) -> bool {
             }
         }
         if j == b.len() {
-            return true;
+            return WlKind::Subseq;
         }
     }
-    // Repair：等长且汉明 ≤1。
-    if a.len() == b.len() {
+    // Repair-等长：汉明 ≤1（len ≥8）。
+    if a.len() == b.len() && a.len() >= 8 {
         let d = a.iter().zip(b.iter()).filter(|(x, y)| x != y).count();
         if d <= 1 {
-            return true;
+            return WlKind::RepairSame;
         }
     }
-    false
+    // Repair-缺位：流 ⊂ 群号且恰缺 1 位（群号 ≥7 位）。
+    if a.len() + 1 == b.len() && b.len() >= 7 {
+        let mut j = 0;
+        for &cb in &b {
+            if j < a.len() && a[j] == cb {
+                j += 1;
+            }
+        }
+        if j == a.len() {
+            return WlKind::RepairMissing;
+        }
+    }
+    WlKind::None
+}
+
+/// 是否命中白名单（任意级别）。
+pub fn whitelist_match(digits: &str, pat: &str) -> bool {
+    whitelist_kind(digits, pat) != WlKind::None
 }
 
 #[cfg(test)]
