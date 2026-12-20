@@ -174,6 +174,8 @@ fn run_scan(
 
     let mut recs: Vec<LineRec> = Vec::new();
     let mut suspect_line_nos: Vec<u32> = Vec::new();
+    // stdout 缓冲：数千行逐行 println! 会反复加锁/冲刷，改为末尾一次性写出（内容不变）。
+    let mut out_buf = String::with_capacity(1 << 22);
 
     let total_chars = shadow.chars.len();
     for l in 0..total_lines {
@@ -239,7 +241,7 @@ fn run_scan(
             || !rec.final_spans.is_empty()
             || !rec.protected.is_empty()
         {
-            print_line(&rec);
+            print_line(&mut out_buf, &rec);
         }
         recs.push(rec);
     }
@@ -258,39 +260,48 @@ fn run_scan(
     };
 
     // 汇总
-    println!("\n==== 汇总 ====");
-    println!("输入文件        : {book}");
-    println!("编码            : {:?}", corpus.encoding);
-    println!("总行数          : {}", summary.total_lines);
-    println!("总码点数        : {}", shadow.chars.len());
-    println!("隐形清除        : {}", corpus.invisible_removed);
-    println!("嫌疑行数        : {}", summary.suspect_lines);
-    println!("raw_candidates  : {}", summary.raw_candidate_count);
-    println!("候选数(复核前)  : {}", summary.candidate_count);
-    println!("final_spans     : {}", summary.final_span_count);
-    println!("Tier::C 数      : {}", summary.tier_c_count);
-    println!("Protected 数    : {}", summary.protected_count);
-    println!("rejects         : {}", summary.reject_count);
+    let _ = writeln!(out_buf, "\n==== 汇总 ====");
+    let _ = writeln!(out_buf, "输入文件        : {book}");
+    let _ = writeln!(out_buf, "编码            : {:?}", corpus.encoding);
+    let _ = writeln!(out_buf, "总行数          : {}", summary.total_lines);
+    let _ = writeln!(out_buf, "总码点数        : {}", shadow.chars.len());
+    let _ = writeln!(out_buf, "隐形清除        : {}", corpus.invisible_removed);
+    let _ = writeln!(out_buf, "嫌疑行数        : {}", summary.suspect_lines);
+    let _ = writeln!(out_buf, "raw_candidates  : {}", summary.raw_candidate_count);
+    let _ = writeln!(out_buf, "候选数(复核前)  : {}", summary.candidate_count);
+    let _ = writeln!(out_buf, "final_spans     : {}", summary.final_span_count);
+    let _ = writeln!(out_buf, "Tier::C 数      : {}", summary.tier_c_count);
+    let _ = writeln!(out_buf, "Protected 数    : {}", summary.protected_count);
+    let _ = writeln!(out_buf, "rejects         : {}", summary.reject_count);
     let mut g1 = summary.gate1_counts.clone();
     g1.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    println!("Gate1 命中分布  :");
+    let _ = writeln!(out_buf, "Gate1 命中分布  :");
     for (k, v) in &g1 {
-        println!("    {k:<20} {v}");
+        let _ = writeln!(out_buf, "    {k:<20} {v}");
     }
-    println!("耗时            : {:.3} ms", elapsed.as_secs_f64() * 1000.0);
-    println!("ns / char       : {ns_per_char:.2}");
+    let _ = writeln!(
+        out_buf,
+        "耗时            : {:.3} ms",
+        elapsed.as_secs_f64() * 1000.0
+    );
+    let _ = writeln!(out_buf, "ns / char       : {ns_per_char:.2}");
 
     if want_profile {
         let density = summary.suspect_lines as f64 / summary.total_lines.max(1) as f64;
         let (mode_diff, mode_ratio) = period_mode(&suspect_line_nos);
-        println!("\n==== 画像草稿 ====");
-        println!("注入密度(嫌疑行/总行) : {density:.4}");
-        println!("行号差分众数          : {mode_diff} (占比 {mode_ratio:.4})");
-        println!(
+        let _ = writeln!(out_buf, "\n==== 画像草稿 ====");
+        let _ = writeln!(out_buf, "注入密度(嫌疑行/总行) : {density:.4}");
+        let _ = writeln!(
+            out_buf,
+            "行号差分众数          : {mode_diff} (占比 {mode_ratio:.4})"
+        );
+        let _ = writeln!(
+            out_buf,
             "ASCII 浓度            : {:.4}",
             ascii_cnt as f64 / total_cp as f64
         );
-        println!(
+        let _ = writeln!(
+            out_buf,
             "颜文字浓度            : {:.4}",
             emoticon_cnt as f64 / total_cp as f64
         );
@@ -299,9 +310,10 @@ fn run_scan(
     if let Some(path) = json_path {
         let json = to_json(book, &summary, &recs, ns_per_char);
         std::fs::write(path, json).map_err(|e| format!("写入 `{path}` 失败：{e}"))?;
-        println!("\nJSON 已写入：{path}");
+        let _ = writeln!(out_buf, "\nJSON 已写入：{path}");
     }
 
+    print!("{out_buf}");
     Ok(())
 }
 
@@ -365,7 +377,7 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
 }
 
 /// 打印单行信号。
-fn print_line(rec: &LineRec) {
+fn print_line(out: &mut String, rec: &LineRec) {
     let fmt = |v: &[(u32, u32, String)]| -> String {
         if v.is_empty() {
             "-".into()
@@ -376,7 +388,8 @@ fn print_line(rec: &LineRec) {
                 .join(" ")
         }
     };
-    println!(
+    let _ = writeln!(
+        out,
         "L{:<6} score={:>6.2} suspect={} raw={} cand={} final={} gate={} protected={}",
         rec.no,
         rec.score,
