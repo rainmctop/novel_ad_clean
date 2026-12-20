@@ -440,22 +440,29 @@ fn scan_version_numbers(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 /// 计量单位。
 const UNITS: &[&str] = &["℃", "ml", "px", "μg", "%", "cm", "kg", "m3", "PM"];
 
+/// P6.0 S4.3：计量保护的数字部分**只认 ASCII 0-9 / 全角 ０-９**。
+/// 谐音字、编码数字（⑵）、罗马数字、苏州码（〢）+ 单位不构成计量。
+#[inline]
+fn is_measurement_digit(sch: &Sch) -> bool {
+    sch.orig.is_ascii_digit() || ('０'..='９').contains(&sch.orig)
+}
+
 /// 计量：数字 + 单位。
 fn scan_measurements(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     for i in 0..n {
-        if !is_digit_char(&chars[i]) {
+        if !is_measurement_digit(&chars[i]) {
             continue;
         }
         let start = i;
         let mut k = i;
-        while k < n && is_digit_char(&chars[k]) {
+        while k < n && is_measurement_digit(&chars[k]) {
             k += 1;
         }
         // 可选小数点+数字
-        if k < n && chars[k].orig == '.' && k + 1 < n && is_digit_char(&chars[k + 1]) {
+        if k < n && chars[k].orig == '.' && k + 1 < n && is_measurement_digit(&chars[k + 1]) {
             k += 1;
-            while k < n && is_digit_char(&chars[k]) {
+            while k < n && is_measurement_digit(&chars[k]) {
                 k += 1;
             }
         }
@@ -1129,5 +1136,29 @@ mod tests {
         assert_eq!(homo("ba彡另⑼⊙qi究巫芭麇"), 5); // 麇 排除
         assert_eq!(homo("溜林陾陾厁⑷坝芭斯"), 5); // 陾×2 排除
         assert_eq!(homo("liu芭镹邬VIII另私"), 5); // 无锚字，不变
+    }
+
+    fn measurement_hit(text: &str) -> bool {
+        let sh = Shadow::build(text, &tables());
+        run_gate1(text, &sh.chars)
+            .protected
+            .iter()
+            .any(|h| h.reason == ProtectReason::Measurement)
+    }
+
+    /// P6.0 S4.3：计量收紧——真实计量仍保护，谐音/编码/苏州码 + 单位不保护。
+    #[test]
+    fn p60_measurement_tightened() {
+        for t in ["23℃", "500ml", "360px", "23.5kg", "１２℃"] {
+            assert!(measurement_hit(t), "{t} 仍应受计量保护");
+        }
+        for t in ["廿三℃", "⑵⑶℃", "Ⅲml", "〢%"] {
+            assert!(!measurement_hit(t), "{t} 不得构成计量保护");
+        }
+        // mixed:11174 的误保护来源：苏州码 〢 紧跟 %。
+        assert!(
+            !measurement_hit("宭〢%艺（七〶）溜1〜删〖⒉贰⑼"),
+            "mixed:11174 不得再被 Measurement 保护"
+        );
     }
 }
