@@ -134,3 +134,27 @@ fn fp0003_evidence() {
     println!("strong_ratio\t{:.3}\t{:.3}", sp_.strong_ratio, sp_.strong_ratio);
     println!("tier\t{:?}\t{:?}", review::tier_for(&sp_, &wl_set), review::tier_for(&sp_, &wl_set));
 }
+
+/// S1.3 七条 exotic 断言（P5.5）。
+#[test]
+#[ignore]
+fn exotic_cases() {
+    let assets = load_assets().expect("assets");
+    let t = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("t");
+    let cases = [
+        ("qi林 wu似 六? aqi起", 0),
+        ("⒊飼ling起②贰司爸思", 2),
+        ("=珊事另$起侕⑵咝拔泗qun", 1),
+        ("靈夢VI溜陾⑵删私⒏紦死", 3),
+        ("亿 奇VI #1衤三倭児j=iu贰", 1),
+        ("侕淋叁鸸\"龄泣/（四）#岜", 0),
+        ("捌彡O⒐澪祁鸠鷗捌", 1),
+    ];
+    for (text, want) in cases {
+        let sh = Shadow::build(text, &t);
+        let sig = review::analyze_span(&sh.chars, 0, sh.chars.len());
+        println!("exotic={} want={want} stream={} digit_len={} text={text}", sig.exotic, sig.digits, sig.digit_len);
+        assert_eq!(sig.exotic, want, "exotic 断言失败: {text}");
+        assert_eq!(sig.digit_len as usize, sig.digits.chars().count(), "digit_len 必须等于流长: {text}");
+    }
+}

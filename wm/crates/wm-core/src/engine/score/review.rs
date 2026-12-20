@@ -342,8 +342,7 @@ pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
             for &(py, val) in PY_VALUES {
                 if let Some(end) = match_lit(chars, i, py) {
                     if boundary_ok(chars, i, end) && end <= e {
-                        sig.digit_len += 1;
-                        sig.exotic += 1; // 拼音字形
+                        // P5.5：拼音 token 是解码来源，**不计 exotic**（仅罗马/异体字母/编码数字计）。
                         if matches!(py, "qun" | "yue" | "liao") {
                             sig.brand = true;
                         }
@@ -388,6 +387,8 @@ pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
         i += 1;
     }
     sig.digits = dig;
+    // P5.5：`digit_len` 与解码流同源（同一路径，避免 4 位信号 vs 2 位流）。
+    sig.digit_len = sig.digits.chars().count() as u32;
     sig.cjk_homo = crate::arbiter::gate1::cjk_homophone_count(chars, s, e) as u32;
     sig
 }
