@@ -117,11 +117,11 @@ jobs:
       - name: consistency
         working-directory: .
         run: node web/test/consistency.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wasm-pkg
           path: web/pkg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wasm-cargo-lock
           path: wm/crates/wm-adapters/wm-wasm/Cargo.lock
