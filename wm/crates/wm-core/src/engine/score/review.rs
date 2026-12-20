@@ -143,50 +143,50 @@ pub fn review_spans(
             foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
         }
 
-    let mut kept: Vec<ReviewedSpan> = Vec::with_capacity(spans.len());
-    let mut rejects: Vec<Reject> = Vec::new();
-    for &(s, e) in spans {
-        let (ns, ne) = shrink_ab(chars, s, e, region_mask);
-        let has_regex_in_span = regions.iter().any(|&(rs, re)| ns <= rs && ne >= re);
-        let foreign = foreign_prefix[ne] - foreign_prefix[ns];
-        let special_in_span = has_regex_in_span || foreign >= 3;
-        let ws = ad_prefix[ne] - ad_prefix[ns];
-        let (keep, reason) = if !special_in_span && ws < 3 {
-            (
-                false,
-                Some((
-                    RejectReason::LowStrong,
-                    format!("强字复核: 收缩后仅{ws}个强字(<3)且无正则/外文证据"),
-                )),
-            )
-        } else {
-            let min_keep = if has_regex_in_span { 2 } else { 5 };
-            if ne - ns >= min_keep {
-                (true, None)
-            } else {
+        let mut kept: Vec<ReviewedSpan> = Vec::with_capacity(spans.len());
+        let mut rejects: Vec<Reject> = Vec::new();
+        for &(s, e) in spans {
+            let (ns, ne) = shrink_ab(chars, s, e, region_mask);
+            let has_regex_in_span = regions.iter().any(|&(rs, re)| ns <= rs && ne >= re);
+            let foreign = foreign_prefix[ne] - foreign_prefix[ns];
+            let special_in_span = has_regex_in_span || foreign >= 3;
+            let ws = ad_prefix[ne] - ad_prefix[ns];
+            let (keep, reason) = if !special_in_span && ws < 3 {
                 (
                     false,
                     Some((
-                        RejectReason::TooShort,
-                        format!("长度复核: 收缩后剩余{}字<最少保留{min_keep}", ne - ns),
+                        RejectReason::LowStrong,
+                        format!("强字复核: 收缩后仅{ws}个强字(<3)且无正则/外文证据"),
                     )),
                 )
+            } else {
+                let min_keep = if has_regex_in_span { 2 } else { 5 };
+                if ne - ns >= min_keep {
+                    (true, None)
+                } else {
+                    (
+                        false,
+                        Some((
+                            RejectReason::TooShort,
+                            format!("长度复核: 收缩后剩余{}字<最少保留{min_keep}", ne - ns),
+                        )),
+                    )
+                }
+            };
+            if keep {
+                kept.push(ReviewedSpan {
+                    ns,
+                    ne,
+                    os: s,
+                    oe: e,
+                });
+            } else if rejects.len() < rejects_max {
+                let (rr, detail) = reason.unwrap();
+                let mut rej = Reject::new(s as u32, e as u32, rr);
+                rej.detail = Some(format!("after=[{ns}..{ne}] {detail}"));
+                rejects.push(rej);
             }
-        };
-        if keep {
-            kept.push(ReviewedSpan {
-                ns,
-                ne,
-                os: s,
-                oe: e,
-            });
-        } else if rejects.len() < rejects_max {
-            let (rr, detail) = reason.unwrap();
-            let mut rej = Reject::new(s as u32, e as u32, rr);
-            rej.detail = Some(format!("after=[{ns}..{ne}] {detail}"));
-            rejects.push(rej);
         }
-    }
         (kept, rejects)
     })
 }

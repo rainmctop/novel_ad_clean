@@ -526,7 +526,10 @@ mod tests {
                 .map(|span| iou((ds as u32, de as u32), (span.start, span.end)))
                 .fold(0.0f32, f32::max);
             if expect_final {
-                assert!(best_iou >= 0.8, "{name}: 证据区间应被 final 覆盖（IoU={best_iou:.3}）");
+                assert!(
+                    best_iou >= 0.8,
+                    "{name}: 证据区间应被 final 覆盖（IoU={best_iou:.3}）"
+                );
             } else {
                 assert!(
                     out.final_spans

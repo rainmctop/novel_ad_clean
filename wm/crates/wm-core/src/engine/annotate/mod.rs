@@ -255,10 +255,7 @@ pub(crate) fn shrink(l: &Line<'_>, s: usize, e: usize) -> (usize, usize, Vec<usi
             ns += 1;
             changed = true;
         }
-        while ne - ns > 2
-            && l.ch(ne - 1).is_whitespace()
-            && ne >= ns + 2
-            && adish(&l.chars[ne - 2])
+        while ne - ns > 2 && l.ch(ne - 1).is_whitespace() && ne >= ns + 2 && adish(&l.chars[ne - 2])
         {
             ne -= 1;
             changed = true;
@@ -338,8 +335,8 @@ pub(crate) fn shrink(l: &Line<'_>, s: usize, e: usize) -> (usize, usize, Vec<usi
                     if i > ns || ne < j + 1 || ne - j <= ns {
                         continue;
                     }
-                    let seg_ok = (ne - j..ne)
-                        .all(|p| is_han(&l.chars[p]) && strong_cls(&l.chars[p]));
+                    let seg_ok =
+                        (ne - j..ne).all(|p| is_han(&l.chars[p]) && strong_cls(&l.chars[p]));
                     if !seg_ok {
                         continue;
                     }
@@ -418,7 +415,10 @@ pub(crate) fn shrink(l: &Line<'_>, s: usize, e: usize) -> (usize, usize, Vec<usi
         }
 
         // ---- P3R. 完整词组跨右边缘切割 ----
-        if !cut && ns < ne && !l.in_region(ne - 1) && strong_cls(&l.chars[ne - 1])
+        if !cut
+            && ns < ne
+            && !l.in_region(ne - 1)
+            && strong_cls(&l.chars[ne - 1])
             && is_han(&l.chars[ne - 1])
         {
             let start_lo = ns.max(ne.saturating_sub(PHRASE_MAX_LEN - 1));
@@ -440,12 +440,7 @@ pub(crate) fn shrink(l: &Line<'_>, s: usize, e: usize) -> (usize, usize, Vec<usi
         }
 
         // ---- P3L. 完整词组跨左边缘切割 ----
-        if !cut
-            && ns < ne
-            && !l.in_region(ns)
-            && strong_cls(&l.chars[ns])
-            && is_han(&l.chars[ns])
-        {
+        if !cut && ns < ne && !l.in_region(ns) && strong_cls(&l.chars[ns]) && is_han(&l.chars[ns]) {
             let start_lo = ns.saturating_sub(PHRASE_MAX_LEN - 1);
             'p3l: for start in start_lo..=ns {
                 for len in 2..=PHRASE_MAX_LEN {
@@ -489,8 +484,12 @@ pub(crate) fn shrink(l: &Line<'_>, s: usize, e: usize) -> (usize, usize, Vec<usi
                             {
                                 continue;
                             }
-                            if l.phrase_cat(&[(ns - i1, ns), (ns, ns + j1), (ne - j2, ne), (ne, ne + i2)])
-                            {
+                            if l.phrase_cat(&[
+                                (ns - i1, ns),
+                                (ns, ns + j1),
+                                (ne - j2, ne),
+                                (ne, ne + i2),
+                            ]) {
                                 hit = Some((j1, j2));
                                 break 'p4;
                             }
@@ -575,7 +574,12 @@ fn adish(sch: &Sch) -> bool {
 }
 
 /// 左右扩展（各 ≤2），返回新 `(ns, ne)`。
-pub(crate) fn expand(l: &Line<'_>, ns0: usize, ne0: usize, no_regrow: &HashSet<usize>) -> (usize, usize) {
+pub(crate) fn expand(
+    l: &Line<'_>,
+    ns0: usize,
+    ne0: usize,
+    no_regrow: &HashSet<usize>,
+) -> (usize, usize) {
     let n = l.n();
     let mut ns = ns0;
     let mut ne = ne0;
@@ -686,7 +690,13 @@ pub(crate) fn expand(l: &Line<'_>, ns0: usize, ne0: usize, no_regrow: &HashSet<u
 }
 
 /// 尾吸收（`_absorb_edge_run`）。`side`：`true` = 左，`false` = 右。
-pub(crate) fn absorb(l: &Line<'_>, ns0: usize, ne0: usize, no_regrow: &HashSet<usize>, left: bool) -> (usize, usize) {
+pub(crate) fn absorb(
+    l: &Line<'_>,
+    ns0: usize,
+    ne0: usize,
+    no_regrow: &HashSet<usize>,
+    left: bool,
+) -> (usize, usize) {
     let n = l.n();
     let mut ns = ns0;
     let mut ne = ne0;
@@ -857,9 +867,7 @@ pub fn refine(
     // 兜底：未被覆盖的正则区并入（死区不再回填，此处只在无死区记录时并）
     for &(rs, re) in regions {
         if !merged.iter().any(|&(s, e)| s <= rs && e >= re) {
-            let overlaps_dead = kept_orig
-                .iter()
-                .any(|&(s, e)| s <= rs && re <= e);
+            let overlaps_dead = kept_orig.iter().any(|&(s, e)| s <= rs && re <= e);
             if !overlaps_dead {
                 merged.push((rs, re));
             }

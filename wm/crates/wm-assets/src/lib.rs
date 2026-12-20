@@ -4,8 +4,8 @@
 //! Python 训练侧与 Rust 推理侧共用**冻结表**（见 `tools/build_assets.py`）。
 
 use wm_core::assets::{
-    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable, PhraseTable,
-    SuppSet, WhiteList,
+    AssetProvider, Assets, CutoffSet, EmbeddedAssets, Fingerprint, FoldTable, HomoTable,
+    PhraseTable, SuppSet, WhiteList,
 };
 use wm_core::error::Error;
 
