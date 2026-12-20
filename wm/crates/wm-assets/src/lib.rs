@@ -16,6 +16,7 @@ pub static HOMO: &[u8] = include_bytes!("../data/homo.tsv");
 pub static FOLD: &[u8] = include_bytes!("../data/fold.tsv");
 pub static WHITELIST: &[u8] = include_bytes!("../data/whitelist.txt");
 pub static SUPP: &[u8] = include_bytes!("../data/supp.tsv");
+pub static EXTRA_WORDS: &[u8] = include_bytes!("../data/extra_words.tsv");
 pub static DIGIT_T1: &[u8] = include_bytes!("../data/digit_t1.tsv");
 
 /// 打包为一个字节块（序列化格式见 AssetPipeline）。
@@ -42,6 +43,7 @@ pub fn load_assets() -> wm_core::Result<Assets> {
     let fold = FoldTable::parse_tsv(str_of(FOLD)?)?;
     let whitelist = WhiteList::parse_txt(str_of(WHITELIST)?);
     let mut supp = SuppSet::parse_tsv(str_of(SUPP)?)?;
+    supp.core_chars = SuppSet::parse_extra_words_tsv(str_of(EXTRA_WORDS)?)?;
     supp.digits = SuppSet::parse_digit_tsv(str_of(DIGIT_T1)?)?;
     let phrases = PhraseTable::parse_toml(str_of(PHRASES)?)?;
     Ok(Assets {

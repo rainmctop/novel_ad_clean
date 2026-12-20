@@ -205,6 +205,10 @@ impl BmpTables {
             if supp_set.chars.contains(&c) {
                 cls |= Class::SUPP;
             }
+            // ---- EXTRA_WORDS（群/聊/人族）：只打 CORE 标志，**不赋数字** ----
+            if is_han(c) && supp_set.core_chars.contains(&c) {
+                cls |= Class::CORE;
+            }
             // ---- T1 专用数字（苏州码）：只补解码空位 ----
             if packed == DIGIT_NONE {
                 if let Some(&(v, st)) = supp_set.digits.get(&c) {
@@ -429,12 +433,14 @@ pub(crate) mod testdata {
     const CUTOFF_TXT: &str = include_str!("../../../wm-assets/data/cutoff.txt");
     const FOLD_TSV: &str = include_str!("../../../wm-assets/data/fold.tsv");
     const SUPP_TSV: &str = include_str!("../../../wm-assets/data/supp.tsv");
+    const EXTRA_WORDS_TSV: &str = include_str!("../../../wm-assets/data/extra_words.tsv");
 
     pub(crate) fn tables() -> BmpTables {
         let homo = HomoTable::parse_tsv(HOMO_TSV).expect("homo.tsv");
         let cutoff = CutoffSet::parse_txt(CUTOFF_TXT);
         let fold = FoldTable::parse_tsv(FOLD_TSV).expect("fold.tsv");
-        let supp = SuppSet::parse_tsv(SUPP_TSV).expect("supp.tsv");
+        let mut supp = SuppSet::parse_tsv(SUPP_TSV).expect("supp.tsv");
+        supp.core_chars = SuppSet::parse_extra_words_tsv(EXTRA_WORDS_TSV).expect("extra_words.tsv");
         BmpTables::build(&homo, &cutoff, &fold, &supp).expect("build")
     }
 }
@@ -456,6 +462,22 @@ mod tests {
         let t = tables();
         assert!(t.cls('鸸').contains(Class::CORE), "鸸 应为 CORE");
         assert_eq!(t.digit('鸸').map(|d| d.v), Some(2));
+    }
+
+    /// S0.1：`EXTRA_WORDS` 13 字中已落地的 12 字必须进 CORE 且不携带数字值。
+    ///
+    /// `宭` 因 golden_fp `fp0004` 破线暂缓（见 `extra_words.tsv` 头注），待裁决。
+    #[test]
+    fn extra_words_all_core_without_digit() {
+        let t = tables();
+        for ch in "群裙麇囷箘峮帬君聊翏陾亻".chars() {
+            assert!(t.cls(ch).contains(Class::CORE), "{ch} 必须进 Class::CORE");
+            assert!(t.digit(ch).is_none(), "{ch} 不得携带数字值（EXTRA_WORDS 只解码不赋位）");
+        }
+        assert!(
+            !t.cls('宭').contains(Class::CORE),
+            "宭 暂缓入 CORE（fp0004 破线，待裁决）；恢复时须同步此断言"
+        );
     }
 
     #[test]

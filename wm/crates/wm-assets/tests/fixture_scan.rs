@@ -244,7 +244,7 @@ fn diag_confirmed_misses() {
         &assets.supp,
     )
     .expect("tables");
-    let targets: [(&str, u32, u32); 8] = [
+    let targets: [(&str, u32, u32); 9] = [
         ("wm0317", 38, 47),
         ("wm0363", 63, 72),
         ("wm0389", 16, 25),
@@ -252,6 +252,7 @@ fn diag_confirmed_misses() {
         ("wm0912", 3, 18),
         ("wm0981", 3, 15),
         ("wm0986", 5, 18),
+        ("wm0987", 0, 15),
         ("wm0993", 0, 12),
     ];
     for raw in text.lines().filter(|l| !l.trim().is_empty()) {

@@ -39,11 +39,33 @@ impl CutoffSet {
 pub struct SuppSet {
     /// 补充强字集合。
     pub chars: HashSet<char>,
+    /// `EXTRA_WORDS` 字（ad_scan 群/聊/人 三族）：**只标 CORE，不赋数字**。
+    pub core_chars: HashSet<char>,
     /// T1 专用数字（苏州码）：只补解码，不改 Class/计分。
     pub digits: std::collections::HashMap<char, (u8, u8)>,
 }
 
 impl SuppSet {
+    /// 解析 EXTRA_WORDS 表：`字<TAB>词族`（词族仅作可读标注，不参与判定）。
+    pub fn parse_extra_words_tsv(s: &str) -> Result<HashSet<char>> {
+        let mut chars = HashSet::new();
+        for (lineno, line) in s.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let ch = line
+                .split('\t')
+                .next()
+                .and_then(|f| f.trim().chars().next())
+                .ok_or_else(|| {
+                    Error::Asset(format!("extra_words.tsv:{}: empty char field", lineno + 1))
+                })?;
+            chars.insert(ch);
+        }
+        Ok(chars)
+    }
+
     /// 解析 T1 数字表：`字符<TAB>值<TAB>系统`。
     pub fn parse_digit_tsv(s: &str) -> Result<std::collections::HashMap<char, (u8, u8)>> {
         let mut map = std::collections::HashMap::new();
@@ -91,6 +113,7 @@ impl SuppSet {
         }
         Ok(Self {
             chars,
+            core_chars: HashSet::new(),
             digits: std::collections::HashMap::new(),
         })
     }
