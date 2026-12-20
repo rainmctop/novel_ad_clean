@@ -145,7 +145,7 @@ fn is_expandable(sch: &Sch) -> bool {
 
 /// 不可扩展标点（`NO_EXPAND_PUNCT`）。
 #[inline]
-fn is_no_expand_punct(c: char) -> bool {
+pub fn is_no_expand_punct(c: char) -> bool {
     matches!(
         c,
         '!' | '！'
@@ -168,7 +168,7 @@ fn is_no_expand_punct(c: char) -> bool {
 
 /// `EXPAND_PUNCT = (EDGE_PUNCT − NO_EXPAND_PUNCT) ∪ {^ & | \ `}`。
 #[inline]
-fn is_expand_punct(c: char) -> bool {
+pub fn is_expand_punct(c: char) -> bool {
     (is_edge_punct(c) && !is_no_expand_punct(c)) || matches!(c, '^' | '&' | '|' | '\\' | '`')
 }
 
