@@ -900,11 +900,17 @@ mod p6_tests {
     fn p6_expand_extra_words_core() {
         let t = tables();
         let sh = Shadow::build("ba彡另⑼⊙qi究巫芭麇", &t);
-        assert!(is_expandable(&sh.chars[sh.chars.len() - 1]), "麇 必须可扩展");
-        assert!(is_expandable(&{
-            let s2 = Shadow::build("囷", &t);
-            s2.chars[0]
-        }), "囷 必须可扩展");
+        assert!(
+            is_expandable(&sh.chars[sh.chars.len() - 1]),
+            "麇 必须可扩展"
+        );
+        assert!(
+            is_expandable(&{
+                let s2 = Shadow::build("囷", &t);
+                s2.chars[0]
+            }),
+            "囷 必须可扩展"
+        );
     }
 
     #[test]
