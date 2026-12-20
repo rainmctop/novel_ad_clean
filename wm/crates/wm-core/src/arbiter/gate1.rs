@@ -9,6 +9,7 @@
 //! 候选若 `cjk_homophone_count == 0` 且无品牌锚点 → 直接 Protected。
 
 use crate::corpus::shadow::{Class, Sch};
+use crate::engine::score::families::{LIAO_CHARS, MENG_CHARS, QUN_CHARS, YUE_CHAR, YUE_CHARS};
 
 /// 保护命中。
 #[derive(Clone, Debug, PartialEq)]
@@ -63,11 +64,34 @@ pub struct Gate1Result {
     pub protected: Vec<ProtectHit>,
 }
 
-/// 字符是否为 U+4E00..=U+9FFF 内的 CORE/SUPP 汉字。
+/// P6.0 S1：`homo` 度量的是**数字谐音密度**，品牌锚字由 `brand_anchor` 单独度量，
+/// 不得重复计入。锚集 = EXTRA_WORDS 三族 ∪ 月族 ∪ 漪族 ∪ 灵/梦族 ∪ 首发等。
+///
+/// 注意：`漪`/`灵` 用 ad_scan 的**窄口径**（`YI_CHARS`/`LM_CHARS=灵靈`），
+/// 不是 Rust 扩展后的 `YI_CHARS`/`LING_CHARS` —— 否则 `伊`/`零` 会被误排除。
+const ANCHOR_EXTRA: &str = "首发発裠帬羣逡越玥陾亻";
+const YI_ANCHOR: &str = "漪怡仪椅已乙以衣依亿医";
+const LM_ANCHOR: &str = "灵靈";
+
+/// 是否品牌锚字（从 homo 中排除）。
+#[inline]
+fn is_anchor_char(c: char) -> bool {
+    QUN_CHARS.contains(&c)
+        || LIAO_CHARS.contains(&c)
+        || c == YUE_CHAR
+        || YUE_CHARS.contains(&c)
+        || YI_ANCHOR.contains(c)
+        || LM_ANCHOR.contains(c)
+        || MENG_CHARS.contains(&c)
+        || ANCHOR_EXTRA.contains(c)
+}
+
+/// 字符是否为 U+4E00..=U+9FFF 内的 CORE/SUPP 汉字，且**不是品牌锚字**。
 #[inline]
 pub fn is_cjk_homophone(sch: &Sch) -> bool {
     (0x4E00..=0x9FFF).contains(&(sch.orig as u32))
         && (sch.cls.contains(Class::CORE) || sch.cls.contains(Class::SUPP))
+        && !is_anchor_char(sch.orig)
 }
 
 /// 某区间内 CORE/SUPP 汉字个数（编码数字、罗马字形、符号均不计）。
@@ -1088,5 +1112,22 @@ mod tests {
         t!("all", |_h: &mut Vec<ProtectHit>| {
             let _ = scan_span_protects(c);
         });
+    }
+
+    fn homo(text: &str) -> usize {
+        let sh = Shadow::build(text, &tables());
+        cjk_homophone_count(&sh.chars, 0, sh.chars.len())
+    }
+
+    /// P6.0 S1：锚字不计入 homo（6 条断言）。
+    #[test]
+    fn p60_homo_excludes_anchor_chars() {
+        // fp0004：宭 不计，homo = 奇/咝/氵 = 3。
+        assert_eq!(homo("宭奇⑵  ⊙咝jn iu氵"), 3);
+        assert_eq!(homo("霖覇?物ling揪san瘤裙〆聊"), 5); // 裙/聊 排除
+        assert_eq!(homo("囷伊弍零删児令齐斯ba,"), 8); // 囷 排除
+        assert_eq!(homo("ba彡另⑼⊙qi究巫芭麇"), 5); // 麇 排除
+        assert_eq!(homo("溜林陾陾厁⑷坝芭斯"), 5); // 陾×2 排除
+        assert_eq!(homo("liu芭镹邬VIII另私"), 5); // 无锚字，不变
     }
 }

@@ -18,13 +18,9 @@ use wm_core::corpus::shadow::Class;
 use wm_core::engine::annotate::{is_expand_punct, is_no_expand_punct};
 use wm_core::engine::score::contrib::{is_cjk_text_punct, is_edge_punct, is_plain_numeral};
 
-/// 待裁决的已知差异：唯一允许出现在 missing 中的字符。
-fn known_missing(section: &str) -> &'static [char] {
-    match section {
-        // `宭`：入 CORE 后 golden_fp fp0004 破线，按铁律暂缓（P5.9 S0.1）。
-        "extra_words" | "core_words_han" => &['宭'],
-        _ => &[],
-    }
+/// 待裁决的已知差异：唯一允许出现在 missing 中的字符（P6.0 S1 后应为空）。
+fn known_missing(_section: &str) -> &'static [char] {
+    &[]
 }
 
 /// 待裁决的已知差异：唯一允许出现在 extra 中的字符。

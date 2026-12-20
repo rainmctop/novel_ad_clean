@@ -1,14 +1,12 @@
-# EXTRA_WORDS（照抄 ad_scan.py CONFIG["EXTRA_WORDS"]，逐字）
-# 语义：只标 Class::CORE（进 is_strong / cjk_homo / strong_ratio 分子），**不赋数字**。
+# EXTRA_WORDS（照抄 ad_scan.py CONFIG["EXTRA_WORDS"]，逐字，13/13 齐全）
+# 语义：只标 Class::CORE（进 is_strong / strong_ratio 分子），**不赋数字**。
 # 格式：字<TAB>所属词族
 #
-# ⚠ P5.9 S0.1 裁决待定：`宭` 暂缓入表。
-#   实测 `宭` 入 CORE 后 golden_fp `fp0004`（"宭奇⑵  ⊙咝jn iu氵"）homo 3→4、
-#   strong_ratio≥0.4，被判 Tier::B 产出 final，golden_fp 破线（96→95/96）。
-#   按铁律「fp 破线立即回退」先回退该单字，其余 12 字（含 裙/聊）已验证不破线。
-#   恢复条件：对 fp0004 的裁决（重标为 WM 或给出不削弱 Gate1 的收束规则）。
+# P6.0 S1：homo 改为排除品牌锚字（`is_anchor_char`），锚字由 brand_anchor 单独度量。
+# 宭 因此不再抬高 fp0004 的 homo（保持 3），13/13 全部入表。
 群	群
 裙	群
+宭	群
 麇	群
 囷	群
 箘	群

@@ -1,5 +1,5 @@
 == 删除清单（共 0 处）==
-== 保护清单（共 2183 处）==
+== 保护清单（共 2191 处）==
 [行3] Some(PureAscii) : sfacg
 [行3] Some(PureAscii) ID: 776297
 [行4] Some(NoCjkHomophone) : 53
@@ -649,6 +649,7 @@
 [行1085] Some(NoCjkHomophone)  
 [行1085] Some(NoCjkHomophone)  
 [行1085] Some(NoCjkHomophone)  
+[行1085] Some(NoCjkHomophone) 灵...... 
 [行1085] Some(NoCjkHomophone)  
 [行1085] Some(NoCjkHomophone)  
 [行1085] Some(NoCjkHomophone)  
@@ -1133,7 +1134,6 @@
 [行1878] Some(NoCjkHomophone)  
 [行1878] Some(NoCjkHomophone)  
 [行1878] Some(NoCjkHomophone)  
-[行1878] Some(NoCjkHomophone)  
 [行1887] Some(NoCjkHomophone)  
 [行1887] Some(NoCjkHomophone)  
 [行1887] Some(NoCjkHomophone)  
@@ -1380,6 +1380,7 @@
 [行2434] Some(NoCjkHomophone)  
 [行2434] Some(NoCjkHomophone)  
 [行2434] Some(NoCjkHomophone)  
+[行2434] Some(NoCjkHomophone) 衣领, 
 [行2437] Some(NoCjkHomophone)  
 [行2437] Some(NoCjkHomophone)  
 [行2437] Some(NoCjkHomophone)  
@@ -1569,6 +1570,11 @@
 [行2782] Some(NoCjkHomophone)  
 [行2782] Some(NoCjkHomophone)  
 [行2782] Some(NoCjkHomophone)  
+[行2785] Some(NoCjkHomophone)  
+[行2785] Some(NoCjkHomophone)  
+[行2785] Some(NoCjkHomophone)  
+[行2785] Some(NoCjkHomophone)  
+[行2785] Some(NoCjkHomophone)  
 [行2802] Some(NoCjkHomophone)  
 [行2802] Some(NoCjkHomophone)  
 [行2802] Some(NoCjkHomophone)  
@@ -1953,6 +1959,8 @@
 [行3546] Some(NoCjkHomophone)  
 [行3546] Some(NoCjkHomophone) .... 
 [行3546] Some(NoCjkHomophone)  
+[行3553] Some(NoCjkHomophone)  
+[行3553] Some(NoCjkHomophone)  
 [行3558] Some(NoCjkHomophone) .... 
 [行3558] Some(NoCjkHomophone)  
 [行3558] Some(NoCjkHomophone)  
@@ -2184,7 +2192,7 @@
 [行3876] Some(NoCjkHomophone)  
 [行3876] Some(NoCjkHomophone)  
 
-== 人工队列（Tier C，共 215 处）==
+== 人工队列（Tier C，共 216 处）==
 [行71] .. 是
 [行83] 事...... 
 [行95] 事物. 
@@ -2195,7 +2203,7 @@
 [行187] .. 死
 [行188] , 一溜
 [行239] 一把. 
-[行240] 事. 一
+[行240] 事. 一群
 [行242] 伊丝: 
 [行255] 事...... 
 [行269] 勿躁. 
@@ -2241,7 +2249,6 @@
 [行1051] 吧, 
 [行1065] , 而是
 [行1082] 弃吧, 就
-[行1085] 灵...... 
 [行1093] , 另一
 [行1098] , 另一
 [行1101] , 意气
@@ -2289,6 +2296,7 @@
 [行1814] , 死死
 [行1814] 丝, 一
 [行1827] 吧, 伊
+[行1878] , 一群
 [行1887] 月以
 [行1895] 山...... 
 [行1920] , 另一
@@ -2319,7 +2327,6 @@
 [行2400] .. 是
 [行2402] , 伊
 [行2412] 异议, 
-[行2434] 衣领, 
 [行2437]  ~”“呜
 [行2437] 起, 一
 [行2448] 意儿? 
@@ -2341,6 +2348,7 @@
 [行2766] 三二一, 
 [行2771] ...... 呜!”
 [行2782]  ~ 就
+[行2785] 裙, 二
 [行2837] 死吧, 
 [行2860] ?! 是
 [行2869] 一提, 
@@ -2379,6 +2387,7 @@
 [行3499] , 陆陆
 [行3505]  “呜...... 
 [行3538] , 就把
+[行3553] , 一群
 [行3585] 武器, 
 [行3592] 一蹙, 
 [行3595] , 冷意

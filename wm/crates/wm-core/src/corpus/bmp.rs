@@ -470,17 +470,13 @@ mod tests {
     #[test]
     fn extra_words_all_core_without_digit() {
         let t = tables();
-        for ch in "群裙麇囷箘峮帬君聊翏陾亻".chars() {
+        for ch in "群裙宭麇囷箘峮帬君聊翏陾亻".chars() {
             assert!(t.cls(ch).contains(Class::CORE), "{ch} 必须进 Class::CORE");
             assert!(
                 t.digit(ch).is_none(),
                 "{ch} 不得携带数字值（EXTRA_WORDS 只解码不赋位）"
             );
         }
-        assert!(
-            !t.cls('宭').contains(Class::CORE),
-            "宭 暂缓入 CORE（fp0004 破线，待裁决）；恢复时须同步此断言"
-        );
     }
 
     #[test]
