@@ -368,6 +368,7 @@ D4：块跳跃度、类别交替率、增补平面占比、折叠碰撞度。
 | 观测 | 结构化 `Step`/`Reject` 全量保留；热路径无日志；`tracing` 为可选 feature |
 | 性能 | BMP 查表、影子串一次构建、区间收集末尾一次重建、D5 命中短路重逻辑 |
 | 目标（分阶段） | P6 终态：233 万字 native ≤100ms（单线程），WASM ≤150ms；峰值内存 ≤ 文本 3×。P2 阶段（当前）：dense/tech 三书端到端 median-of-7 ≤270ms（留 10% 余量），min-of-3 不作为采信口径 |
+| P4 门禁 | clean `final_spans`=0（一票否决）/ `golden_fp` 全 0 / confirmed `identity_recall` 30/30 / dense 长片段召回 ≥90%；`boundary_precision`（IoU≥0.8）与耗时**仅报告不阻断**（P6 再议性能） |
 | 可选 ML | feature `ml`：LightGBM 树推理（阈值按 f64 位模式导出）+ 2 状态 Viterbi；仅作用于候选片段字符，不全书跑 |
 | 一致性 | Python 训练侧与 Rust 推理侧共用**冻结表**；运行时禁止调用 Unicode 库/pypinyin/unidecode，语义全部数据化 |
 

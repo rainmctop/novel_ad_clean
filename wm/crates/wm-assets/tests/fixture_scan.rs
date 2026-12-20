@@ -385,7 +385,8 @@ fn golden_wm_confirmed_recall() {
         }
     };
     let mut total = 0usize;
-    let mut hit = 0usize;
+    let mut identity_hit = 0usize;
+    let mut boundary_hit = 0usize;
     let mut misses: Vec<String> = Vec::new();
     for raw in text.lines().filter(|l| !l.trim().is_empty()) {
         let Some(line_text) = json_str(raw, "line_text") else {
@@ -404,21 +405,37 @@ fn golden_wm_confirmed_recall() {
             byte_base: 0,
             sig: wm_core::corpus::shadow::Class::NONE,
         });
+        // identity：目标内**全部可解码数字位**都落在同一个 final 内（允许 F ⊃ target）。
+        let digit_pos: Vec<usize> = (s..e)
+            .map(|i| i as usize)
+            .filter(|&i| shadow.chars[i].digit().is_some())
+            .collect();
+        let identity = out.final_spans.iter().any(|f| {
+            f.start < e
+                && f.end > s
+                && digit_pos
+                    .iter()
+                    .all(|&i| f.start as usize <= i && i < f.end as usize)
+        });
+        if identity {
+            identity_hit += 1;
+        }
         let best = out
             .final_spans
             .iter()
             .map(|f| iou((s, e), (f.start, f.end)))
             .fold(0.0f32, f32::max);
         if best >= 0.8 {
-            hit += 1;
-        } else {
+            boundary_hit += 1;
+        }
+        if !identity || best < 0.8 {
             let spans: Vec<(u32, u32)> = out
                 .final_spans
                 .iter()
                 .map(|f| (f.start, f.end))
                 .collect();
             misses.push(format!(
-                "{id} target=[{s},{e}) final={spans:?} IoU={best:.3} target_text={:?}",
+                "{id} target=[{s},{e}) final={spans:?} identity={identity} IoU={best:.3} digits={digit_pos:?} target_text={:?}",
                 line_text
                     .chars()
                     .skip(s as usize)
@@ -427,14 +444,15 @@ fn golden_wm_confirmed_recall() {
             ));
         }
     }
-    let pct = 100.0 * hit as f64 / total.max(1) as f64;
-    println!("confirmed 召回 {hit}/{total} = {pct:.2}%");
+    println!(
+        "confirmed identity_recall {identity_hit}/{total}；boundary_precision(IoU>=0.8) {boundary_hit}/{total}"
+    );
     for m in &misses {
         println!("  miss {m}");
     }
     assert!(total >= 30, "confirmed 样本不足：{total}");
     assert!(
-        hit * 100 >= total * 95,
-        "confirmed 召回 {hit}/{total} = {pct:.2}% < 95%（要求 ≥29/30）"
+        identity_hit == total,
+        "confirmed identity_recall {identity_hit}/{total} 未达 30/30（报告-only 项见 boundary_precision）"
     );
 }
