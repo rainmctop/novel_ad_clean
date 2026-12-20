@@ -1,0 +1,5 @@
+详情见官网 <img src="https://www.example.com/cover.jpg">
+下载地址 https://pan.example.com/s/abc123DEF456
+参考链接 http://blog.example.org/posts/42?ref=wm
+封面图 <img src="https://cdn.site.com/a/b/c.png" alt="封面">
+请访问 https://example.com 获取更多信息。

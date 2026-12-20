@@ -461,51 +461,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "临时诊断"]
-    fn tmp_gate_line549() {
-        let cases: &[(&str, usize, usize)] = &[
-            ("芭删O氿令qi蹴午罢", 0, 10),
-            ("依陵异气似(五)(九)司咎吧", 0, 14),
-            ("灵壹淋一企似午疚斯韭八一", 0, 12),
-            ("熘淋二弍彡⒋拔拔④", 0, 9),
-            ("七)弍珊另是九鳍厁丝灵", 0, 11),
-            ("妻貳氵邻师玖起三(四", 0, 10),
-            ("气弍叁@另事疚鳍彡咝裠", 0, 11),
-            ("二磷爸焐磷IXsan柳揪", 0, 12),
-            (" 宭流巴蹴物(八)⊙斯磷呜 ", 0, 13),
-            ("企迩三林俬玖奇厁肆", 0, 10),
-        ];
-        for &(text, s, e) in cases {
-            let chars = build(text);
-            let e = e.min(chars.len());
-            let mask = vec![false; chars.len()];
-            let regions: Vec<(usize, usize)> = Vec::new();
-            let (kept, rej) = review_spans(&chars, &[(s, e)], &mask, &regions, 64);
-            println!("=== {text:?} span=[{s}..{e}) kept={} rej={}", kept.len(), rej.len());
-            for r in &kept {
-                let sig = analyze_span(&chars, r.ns, r.ne);
-                let (t, _) = gate(&chars, r.ns, r.ne, &empty_wl());
-                println!(
-                    "   kept=[{}..{}] digit_len={} exotic={} cjk_homo={} brand={} digits={:?} tier={:?}",
-                    r.ns, r.ne, sig.digit_len, sig.exotic, sig.cjk_homo, sig.brand, sig.digits, t
-                );
-            }
-            if !kept.is_empty() {
-                let r = kept[0];
-                for i in r.ns..r.ne {
-                    let sch = &chars[i];
-                    println!(
-                        "     {i} {:?} digit={:?} cls={:?}",
-                        sch.orig,
-                        sch.digit(),
-                        sch.cls
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
     fn whitelist_match_kinds() {
         assert!(whitelist_match("049734", "049734"));
         assert!(whitelist_match("049734", "04734")); // subseq 诱饵 1

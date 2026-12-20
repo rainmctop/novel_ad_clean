@@ -86,9 +86,6 @@ fn is_kana(c: char) -> bool {
 
 // ================ 行级豁免 ================
 
-/// 行级豁免关键词（子串匹配，大小写不敏感）。
-const LINE_EXEMPT_KEYWORDS: &[&str] = &["<img", "http://", "https://"];
-
 /// 致谢行关键词。
 const LINE_EXEMPT_THANKS: &[&str] = &[
     "作者的话",
@@ -103,10 +100,8 @@ const LINE_EXEMPT_THANKS: &[&str] = &[
 /// 检查行级豁免。
 #[doc(hidden)]
 pub fn check_line_exempt(text: &str, chars: &[Sch]) -> Option<&'static str> {
-    for kw in LINE_EXEMPT_KEYWORDS {
-        if contains_ascii_ci(text, kw) {
-            return Some("图片/URL标签行");
-        }
+    if contains_img_or_url(text) {
+        return Some("图片/URL标签行");
     }
     // 致谢行：含「感谢」+ 月票/打赏，或含 p站ID/友情作画/大触
     if text.contains("感谢") && LINE_EXEMPT_THANKS.iter().any(|kw| text.contains(kw)) {
@@ -275,20 +270,38 @@ fn is_ascii_alnum(c: char) -> bool {
     c.is_ascii_alphanumeric()
 }
 
-/// 大小写不敏感 ASCII 子串查找（零分配，替代 `text.to_lowercase().contains(...)`）。
-fn contains_ascii_ci(hay: &str, needle: &str) -> bool {
-    let h = hay.as_bytes();
-    let nb = needle.as_bytes();
-    if nb.is_empty() || h.len() < nb.len() {
-        return false;
-    }
-    'outer: for i in 0..=(h.len() - nb.len()) {
-        for j in 0..nb.len() {
-            if h[i + j].to_ascii_lowercase() != nb[j] {
-                continue 'outer;
+/// 大小写不敏感 ASCII 前缀比较（零分配）。
+#[inline]
+fn starts_with_ci_bytes(hay: &[u8], needle: &[u8]) -> bool {
+    hay.len() >= needle.len()
+        && hay[..needle.len()]
+            .iter()
+            .zip(needle)
+            .all(|(a, b)| a.to_ascii_lowercase() == *b)
+}
+
+/// 单遍扫描 `text` 是否含 `<img` / `http://` / `https://`（大小写不敏感）。
+///
+/// 等价于对 [`LINE_EXEMPT_KEYWORDS`] 逐个做大小写不敏感子串查找，但只需一次 O(n) 遍历
+/// （仅对首字节为 `<` / `h` / `H` 的位置做前缀比较）。
+fn contains_img_or_url(text: &str) -> bool {
+    let h = text.as_bytes();
+    for i in 0..h.len() {
+        match h[i] {
+            b'<' => {
+                if starts_with_ci_bytes(&h[i..], b"<img") {
+                    return true;
+                }
             }
+            b'h' | b'H' => {
+                if starts_with_ci_bytes(&h[i..], b"http://")
+                    || starts_with_ci_bytes(&h[i..], b"https://")
+                {
+                    return true;
+                }
+            }
+            _ => {}
         }
-        return true;
     }
     false
 }
@@ -304,6 +317,30 @@ fn starts_with_lit(chars: &[Sch], k: usize, lit: &str) -> bool {
         i += 1;
     }
     true
+}
+
+/// `chars[k..]` 是否以 ASCII 字面量 `lit` 开头（区分大小写，零分配）。
+#[inline]
+fn starts_with_ascii_cs(chars: &[Sch], k: usize, lit: &str) -> bool {
+    let lb = lit.as_bytes();
+    if k + lb.len() > chars.len() {
+        return false;
+    }
+    lb.iter()
+        .enumerate()
+        .all(|(j, &b)| chars[k + j].orig == b as char)
+}
+
+/// `chars[k..]` 是否以 ASCII 字面量 `lit` 开头（大小写不敏感，零分配）。
+#[inline]
+fn starts_with_ascii_ci(chars: &[Sch], k: usize, lit: &str) -> bool {
+    let lb = lit.as_bytes();
+    if k + lb.len() > chars.len() {
+        return false;
+    }
+    lb.iter()
+        .enumerate()
+        .all(|(j, &b)| chars[k + j].orig.to_ascii_lowercase() == b as char)
 }
 
 /// 数字判断（含全角、CJK 数词等通过 Sch.digit）。
@@ -525,14 +562,15 @@ fn scan_item_counts(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 fn scan_math_formulas(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     for prefix in &["cos", "sin", "tan", "log", "lim", "dy", "dx"] {
-        let pchars: Vec<char> = prefix.chars().collect();
-        let plen = pchars.len();
+        let plen = prefix.len();
         if n < plen {
             continue;
         }
         for i in 0..=(n - plen) {
-            let hit = (0..plen).all(|j| chars[i + j].orig.to_ascii_lowercase() == pchars[j]);
-            if hit {
+            if !starts_with_ascii_ci(chars, i, prefix) {
+                continue;
+            }
+            {
                 let start = i;
                 let mut k = i + plen;
                 // 消费后续变量/数字/运算符串
@@ -616,29 +654,29 @@ fn scan_japanese(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 fn scan_honorifics(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     for prefix in &["Dr.", "Mr.", "Ms.", "Dr", "Mr", "Ms"] {
-        let pchars: Vec<char> = prefix.chars().collect();
-        let plen = pchars.len();
+        let plen = prefix.len();
         if n < plen {
             continue;
         }
         for i in 0..=(n - plen) {
-            if (0..plen).all(|j| chars[i + j].orig == pchars[j]) {
-                let mut k = i + plen;
-                // 可选 '.'
-                if k < n && chars[k].orig == '.' {
+            if !starts_with_ascii_cs(chars, i, prefix) {
+                continue;
+            }
+            let mut k = i + plen;
+            // 可选 '.'
+            if k < n && chars[k].orig == '.' {
+                k += 1;
+            }
+            // 跟字母
+            if k < n && chars[k].orig.is_ascii_alphabetic() {
+                while k < n && chars[k].orig.is_ascii_alphabetic() {
                     k += 1;
                 }
-                // 跟字母
-                if k < n && chars[k].orig.is_ascii_alphabetic() {
-                    while k < n && chars[k].orig.is_ascii_alphabetic() {
-                        k += 1;
-                    }
-                    hits.push(ProtectHit {
-                        start: i as u32,
-                        end: k as u32,
-                        reason: ProtectReason::Honorific,
-                    });
-                }
+                hits.push(ProtectHit {
+                    start: i as u32,
+                    end: k as u32,
+                    reason: ProtectReason::Honorific,
+                });
             }
         }
     }
@@ -653,22 +691,22 @@ fn scan_roman_labels(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 
     // 前缀词 + 罗马标签
     for prefix in &["part", "Part", "PART"] {
-        let pchars: Vec<char> = prefix.chars().collect();
-        let plen = pchars.len();
+        let plen = prefix.len();
         if n < plen {
             continue;
         }
         for i in 0..=(n - plen) {
-            if (0..plen).all(|j| chars[i + j].orig == pchars[j]) {
-                let mut k = i + plen;
-                if k < n && label_chars.contains(&chars[k].orig) {
-                    k += 1;
-                    hits.push(ProtectHit {
-                        start: i as u32,
-                        end: k as u32,
-                        reason: ProtectReason::RomanLabel,
-                    });
-                }
+            if !starts_with_ascii_cs(chars, i, prefix) {
+                continue;
+            }
+            let mut k = i + plen;
+            if k < n && label_chars.contains(&chars[k].orig) {
+                k += 1;
+                hits.push(ProtectHit {
+                    start: i as u32,
+                    end: k as u32,
+                    reason: ProtectReason::RomanLabel,
+                });
             }
         }
     }

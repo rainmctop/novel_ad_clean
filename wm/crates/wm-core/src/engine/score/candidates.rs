@@ -84,18 +84,30 @@ pub fn enumerate_candidates(
 
     let covered = |i: usize| *region_mask.get(i).unwrap_or(&false);
 
-    // ---- edge_flags（单遍；其余标志内联到枚举循环增量维护）----
+    // ---- 单遍预建每字判定标志（O(n)），供内外层 O(1) 消费（语义等价）----
+    // 内层枚举原为 O(n·span_max) 次谓词调用（`is_strong` 尤重），此处折叠为一次。
     let mut edge_flags: Vec<bool> = Vec::with_capacity(n);
+    let mut strong_flags: Vec<bool> = Vec::with_capacity(n);
+    let mut foreign_flags: Vec<bool> = Vec::with_capacity(n);
+    let mut weak_flags: Vec<bool> = Vec::with_capacity(n);
+    let mut cutoff_flags: Vec<bool> = Vec::with_capacity(n);
     for (i, sch) in chars.iter().enumerate() {
-        let edge = if is_strong(sch) || covered(i) {
+        let is_nk = is_normal_cjk(sch);
+        let is_strong_c = is_strong(sch);
+        let is_foreign = is_foreign_alpha(sch);
+        strong_flags.push(is_strong_c);
+        foreign_flags.push(is_foreign);
+        weak_flags.push(is_nk || is_cjk_text_punct(sch.orig));
+        cutoff_flags.push(is_cutoff(sch));
+        let edge = if is_strong_c || covered(i) {
             true
-        } else if is_normal_cjk(sch) {
+        } else if is_nk {
             false
         } else {
             is_edge_punct(sch.orig)
                 || sch.cls.contains(Class::INVISIBLE)
                 || sch.orig.is_ascii_digit()
-                || is_foreign_alpha(sch)
+                || is_foreign
                 || sch.orig.is_ascii_alphabetic()
         };
         edge_flags.push(edge);
@@ -107,6 +119,16 @@ pub fn enumerate_candidates(
     // 整数占比：ratio * 10（0.3→3, 0.2→2）
     let special_ratio_x10 = (cfg.special_min_ratio * 10.0) as u32;
     let plain_ratio_x10 = (cfg.plain_min_ratio * 10.0) as u32;
+    // 最小强字数（`min_ws`）恒 ≥1，故「窗口内无广告字符（强字符或正则覆盖）」的起点
+    // 不可能产出候选。预建 `next_ad` 单遍 O(n) 以剪掉这些起点（语义等价，仅省算）。
+    let mut next_ad: Vec<usize> = vec![n; n + 1];
+    for i in (0..n).rev() {
+        next_ad[i] = if strong_flags[i] || covered(i) {
+            i
+        } else {
+            next_ad[i + 1]
+        };
+    }
 
     // (start, end, ws, wl)
     let mut cands: Vec<(usize, usize, u32, usize)> = Vec::new();
@@ -115,8 +137,11 @@ pub fn enumerate_candidates(
         if !edge_flags[s] {
             continue;
         }
-        let mut weak_run = 0u32;
         let end_bound = n.min(s + span_max);
+        if next_ad[s] >= end_bound {
+            continue;
+        }
+        let mut weak_run = 0u32;
         // 增量维护 `eff_len(s, e)`（连续空白折叠为 1）与区间计数。
         let mut wl = 0usize;
         let mut prev_ws = false;
@@ -124,29 +149,29 @@ pub fn enumerate_candidates(
         let mut foreign_cnt = 0u32;
         let mut region_cnt = 0u32;
         for e in (s + 1)..=end_bound {
-            let sch = &chars[e - 1];
-            if is_cutoff(sch) {
+            let idx = e - 1;
+            if cutoff_flags[idx] {
                 break;
             }
+            let sch = &chars[idx];
             let ws_char = sch.orig.is_whitespace();
             if !ws_char || !prev_ws {
                 wl += 1;
             }
             prev_ws = ws_char;
 
-            // 区间计数增量（覆盖字符 `e-1`）
-            if is_strong(sch) || covered(e - 1) {
+            // 区间计数增量（覆盖字符 `idx`）
+            if strong_flags[idx] || covered(idx) {
                 ws += 1;
             }
-            if is_foreign_alpha(sch) {
+            if foreign_flags[idx] {
                 foreign_cnt += 1;
             }
-            if covered(e - 1) {
+            if covered(idx) {
                 region_cnt += 1;
             }
 
-            let is_weak = is_normal_cjk(sch) || is_cjk_text_punct(sch.orig);
-            if is_weak {
+            if weak_flags[idx] {
                 weak_run += 1;
                 if weak_run >= cfg.weak_run_break {
                     break;
@@ -158,7 +183,7 @@ pub fn enumerate_candidates(
             if e - s < 2 {
                 continue;
             }
-            if !edge_flags[e - 1] {
+            if !edge_flags[idx] {
                 continue;
             }
 

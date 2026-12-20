@@ -83,6 +83,9 @@ fn fp_fixtures_zero_candidates() {
         "fp_japanese.txt",
         "fp_author.txt",
         "fp_emoticon.txt",
+        "fp_prose.txt",
+        "fp_url.txt",
+        "fp_roman_label.txt",
     ] {
         let r = scan(&fixture(name));
         assert_eq!(r.final_spans, 0, "FP fixture {name} final_spans 必须为 0");
@@ -104,6 +107,16 @@ fn wm_dense_positive() {
     assert!(
         r.final_spans > 0 || r.suspects > 0,
         "密集水印片段应有嫌疑行或 final_spans"
+    );
+}
+
+#[test]
+fn wm_mixed_ascii_positive() {
+    // ASCII 字母与同音字混编的白名单群号片段：应产出 final_spans 或嫌疑行。
+    let r = scan(&fixture("wm_mixed_ascii.txt"));
+    assert!(
+        r.final_spans > 0 || r.suspects > 0,
+        "混编水印片段应有 final_spans 或嫌疑行"
     );
 }
 
