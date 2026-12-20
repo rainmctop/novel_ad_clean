@@ -21,7 +21,12 @@ fn scan(text: &str) -> Scan {
     let assets = load_assets().expect("load assets");
     let cfg = Config::default();
     let corpus = Corpus::prepare(text.as_bytes(), &assets, &cfg).expect("prepare corpus");
-    let engine = ScoreEngine::default();
+    // 与 CLI 一致：白名单 + 词组表必须装配，否则边界/闸门口径与真实管线不同。
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
     let lines = &corpus.lines;
     let mut candidates = 0usize;
     let mut final_spans = 0usize;
@@ -92,9 +97,23 @@ fn fp_fixtures_zero_candidates() {
     }
 }
 
+/// P6.0 S5：gate D 上线后 clean 整书仍必须 0 final（一票否决）。
 #[test]
-fn wm_anchor_positive() {
-    // 品牌裸锚点片段：应被识别为候选（Tier::C 人工队列）。
+fn p60_gate_d_clean_book_zero_final() {
+    let path = format!(
+        "{}/../../../corpus/clean_qixueji.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("读取 clean 书");
+    let r = scan(&text);
+    assert_eq!(
+        r.final_spans, 0,
+        "clean 书 final 必须为 0（gate D 不得破线）"
+    );
+}
+
+#[test]
+fn wm_anchor_positive() {    // 品牌裸锚点片段：应被识别为候选（Tier::C 人工队列）。
     // 注意：裸锚点无数字流，§2.3 加固闸门按设计将其挡在 final_spans 外。
     let r = scan(&fixture("wm_anchor.txt"));
     assert!(r.candidates > 0, "水印裸锚点片段应产出候选");

@@ -54,6 +54,10 @@ pub struct SpanSignals {
     pub strong_count: u32,
     /// `strong_count / eff_len`。
     pub strong_ratio: f32,
+    /// P6.0 S5：严格品牌成对（分隔符不含 CJK/ASCII 字母，对应 ad_scan `YUE_SEP`）。
+    pub brand_pair: bool,
+    /// 区间内常规正常汉字数（gate D 的散文岛限制）。
+    pub normal_cjk: u32,
 }
 
 // ================ A/B 收缩 ================
@@ -287,6 +291,58 @@ fn has_brand_pair(chars: &[Sch]) -> bool {
     false
 }
 
+/// gate D 的横幅锚字（不计入散文岛 `normal_cjk`）。
+#[inline]
+fn is_banner_anchor(c: char) -> bool {
+    c == YUE_CHAR
+        || YUE_CHARS.contains(&c)
+        || c == '漪'
+        || c == '灵'
+        || c == '靈'
+        || MENG_CHARS.contains(&c)
+        || QUN_CHARS.contains(&c)
+        || LIAO_CHARS.contains(&c)
+        || matches!(c, '首' | '发' | '発')
+}
+
+/// P6.0 S5：严格品牌成对。
+///
+/// 分隔符语义照抄 ad_scan `YUE_SEP = [^a-zA-Z\u4e00-\u9fff]{0,4}`：
+/// 中间**不得出现 CJK 或 ASCII 字母**，且长度 ≤4。因此「心灵的梦想」「灵感与梦想」
+/// 里的 灵→梦 被 `的`/`与` 阻断，**不成对**；「月漪首发」空分隔成对。
+fn strict_brand_pair(chars: &[Sch]) -> bool {
+    if chars.is_empty() {
+        return false;
+    }
+    // 注意：YI 只取书名锚字「漪」。ad_scan 的 YI_CHARS 还含 以/已/衣/医 等常用字，
+    // 实测会让 clean 书「月以」这类普通片段被 D 捞起（clean 行 1886 破线），故 D 收紧到漪。
+    const YI: &str = "漪";
+    const LM: &str = "灵靈";
+    let sep_ok = |c: char| !c.is_ascii_alphabetic() && !(0x4E00..=0x9FFF).contains(&(c as u32));
+    let pairs: [(&dyn Fn(char) -> bool, &dyn Fn(char) -> bool); 3] = [
+        (&|c| c == YUE_CHAR || YUE_CHARS.contains(&c), &|c| YI.contains(c)),
+        (&|c| LM.contains(c), &|c| MENG_CHARS.contains(&c)),
+        (&|c| QUN_CHARS.contains(&c), &|c| LIAO_CHARS.contains(&c)),
+    ];
+    for (left, right) in pairs {
+        for (i, s) in chars.iter().enumerate() {
+            if !left(s.orig) {
+                continue;
+            }
+            let hi = (i + 5).min(chars.len() - 1);
+            for j in (i + 1)..=hi {
+                if j > i + 1 && !sep_ok(chars[j - 1].orig) {
+                    break; // 分隔符被 CJK/ASCII 字母阻断
+                }
+                if right(chars[j].orig) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 /// 分析区间 [s, e) 的闸门信号（无 region 证据；诊断兼容入口）。
 pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
     analyze_span_with_region(chars, s, e, &[])
@@ -304,6 +360,7 @@ pub fn analyze_span_with_region(
 ) -> SpanSignals {
     let mut sig = SpanSignals {
         brand: has_brand_pair(&chars[s..e]),
+        brand_pair: strict_brand_pair(&chars[s..e]),
         ..Default::default()
     };
     let mut prev_ws = false;
@@ -316,6 +373,9 @@ pub fn analyze_span_with_region(
         let in_strong = strong_region.get(s + k).copied().unwrap_or(false);
         if is_strong(sch) || in_strong {
             sig.strong_count += 1;
+        }
+        if is_normal_cjk(sch) && !is_banner_anchor(sch.orig) {
+            sig.normal_cjk += 1;
         }
     }
     sig.strong_ratio = sig.strong_count as f32 / sig.eff_len.max(1) as f32;
@@ -476,6 +536,11 @@ pub fn tier_for(sig: &SpanSignals, whitelist: &HashSet<String>) -> Tier {
     }
     // C 分支（P2.9 单项调整：strong_ratio 0.5 → 0.4，其余条件不变）。
     if sig.cjk_homo >= 4 && sig.eff_len >= 8 && sig.strong_ratio >= 0.4 {
+        return Tier::B;
+    }
+    // D 分支（P6.0 S5）：品牌横幅。严格成对 + 散文岛 ≤2 + 短横幅 ≤20。
+    // 注：本函数只在 Gate1 未保护的候选上调用，保护位由调用方先行 veto。
+    if sig.brand_pair && sig.normal_cjk <= 2 && sig.eff_len <= 20 {
         return Tier::B;
     }
     Tier::C
@@ -715,5 +780,35 @@ mod tests {
             "Strong 口径下 clean 行 ratio={} 必须 <0.4",
             sig.strong_ratio
         );
+    }
+
+    // ================ P6.0 S5：gate D 品牌横幅 ================
+
+    fn brand_pair_of(text: &str) -> bool {
+        let chars = build(text);
+        analyze_span(&chars, 0, chars.len()).brand_pair
+    }
+
+    #[test]
+    fn p60_gate_d_brand_pair_semantics() {
+        assert!(brand_pair_of("月漪首发"), "月漪 空分隔应成对");
+        assert!(!brand_pair_of("心灵的梦想"), "灵→梦 被 CJK「的」阻断");
+        assert!(!brand_pair_of("灵感与梦想"), "灵→梦 被 CJK「与」阻断");
+        // 分隔符含 ASCII 字母同样阻断（YUE_SEP 排除 a-zA-Z）。
+        assert!(!brand_pair_of("月abc漪"), "ASCII 字母不在 YUE_SEP 内");
+    }
+
+    #[test]
+    fn p60_gate_d_tier_b_for_brand_banner() {
+        // 纯品牌横幅：无数字、无 homo，A/B/C 均不满足，只有 D 能捞起。
+        let chars = build("月漪首发");
+        let sig = analyze_span(&chars, 0, chars.len());
+        assert_eq!(sig.cjk_homo, 0);
+        assert_eq!(tier_for(&sig, &empty_wl()), Tier::B);
+        // 散文岛 >2 时不进 D。
+        let chars = build("月漪首发然后他又说了一句话");
+        let sig = analyze_span(&chars, 0, chars.len());
+        assert!(sig.normal_cjk > 2);
+        assert_ne!(tier_for(&sig, &empty_wl()), Tier::B);
     }
 }
