@@ -270,7 +270,10 @@ fn diag_confirmed_misses() {
             byte_base: 0,
             sig: wm_core::corpus::shadow::Class::NONE,
         });
-        println!("\n=== {id} target=[{ts},{te}) score={:.2} suspect={}", out.detail.score, out.suspect);
+        println!(
+            "\n=== {id} target=[{ts},{te}) score={:.2} suspect={}",
+            out.detail.score, out.suspect
+        );
         println!(
             "  regex={:?}",
             out.detail
@@ -301,14 +304,26 @@ fn diag_confirmed_misses() {
                 .collect::<Vec<_>>()
         );
         for r in &out.rejects {
-            println!("  reject [{},{}] {:?} {:?}", r.start, r.end, r.reason, r.detail);
+            println!(
+                "  reject [{},{}] {:?} {:?}",
+                r.start, r.end, r.reason, r.detail
+            );
         }
         for p in &out.protected {
-            println!("  protect [{},{}] {:?} {:?}", p.start, p.end, p.reason, txt(p.start, p.end));
+            println!(
+                "  protect [{},{}] {:?} {:?}",
+                p.start,
+                p.end,
+                p.reason,
+                txt(p.start, p.end)
+            );
         }
         for d in &out.gate_decisions {
-            let sig =
-                wm_core::engine::score::review::analyze_span(&shadow.chars, d.span.start as usize, d.span.end as usize);
+            let sig = wm_core::engine::score::review::analyze_span(
+                &shadow.chars,
+                d.span.start as usize,
+                d.span.end as usize,
+            );
             println!(
                 "  gate [{},{}] {:?} reason={:?} homo={} digit={} exotic={} brand={} eff={} ratio={:.2} text={:?}",
                 d.span.start,
@@ -342,15 +357,121 @@ fn diag_confirmed_misses() {
                 wm_core::engine::score::contrib::is_strong(c),
                 wm_core::engine::score::contrib::is_normal_cjk(c),
                 wm_core::engine::score::contrib::is_cutoff(c),
-                out.regions.iter().any(|r| {
-                    (i as u32) >= r.start && (i as u32) < r.end
-                })
+                out.regions
+                    .iter()
+                    .any(|r| { (i as u32) >= r.start && (i as u32) < r.end })
             );
         }
     }
 }
 
-/// 门禁：30 条人工确认水印召回 ≥95%（至少 29 条 IoU≥0.8）。
+/// 诊断（忽略）：4 条边界分歧样本的解码/白名单/逐字符取证。
+#[test]
+#[ignore]
+fn diag_boundary_evidence() {
+    let path = format!(
+        "{}/../../tests/fixtures/golden_wm_confirmed.jsonl",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("读取 confirmed");
+    let assets = load_assets().expect("load assets");
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
+    let tables = wm_core::corpus::bmp::BmpTables::build(
+        &assets.homo,
+        &assets.cutoff,
+        &assets.fold,
+        &assets.supp,
+    )
+    .expect("tables");
+    let ids = ["wm0389", "wm0912", "wm0986", "wm0993"];
+    for raw in text.lines().filter(|l| !l.trim().is_empty()) {
+        let Some(line_text) = json_str(raw, "line_text") else {
+            continue;
+        };
+        let id = json_str(raw, "id").unwrap_or_default();
+        if !ids.contains(&id.as_str()) {
+            continue;
+        }
+        let Some((s, e)) = json_span(raw) else {
+            continue;
+        };
+        let shadow = wm_core::corpus::shadow::Shadow::build(&line_text, &tables);
+        let out = engine.score_line(&LineCtx {
+            no: 0,
+            text: &line_text,
+            chars: &shadow.chars,
+            byte_base: 0,
+            sig: wm_core::corpus::shadow::Class::NONE,
+        });
+        println!("\n=== {id} target=[{s},{e})");
+        for f in &out.final_spans {
+            let sig = wm_core::engine::score::review::analyze_span(
+                &shadow.chars,
+                f.start as usize,
+                f.end as usize,
+            );
+            let kinds: Vec<(String, String)> = assets
+                .whitelist
+                .entries
+                .iter()
+                .filter_map(|w| {
+                    let kind = if sig.digits == *w {
+                        "Exact"
+                    } else if wm_core::engine::score::review::whitelist_match(&sig.digits, w) {
+                        "Subseq"
+                    } else if hamming_le1(&sig.digits, w) {
+                        "Repair"
+                    } else {
+                        return None;
+                    };
+                    Some((kind.to_string(), w.clone()))
+                })
+                .collect();
+            println!(
+                "  final=[{},{}] {:?} digits={:?} whitelist={:?}",
+                f.start, f.end, f.text, sig.digits, kinds
+            );
+            let lo = (f.start as usize).min(s as usize);
+            let hi = (f.end as usize).max(e as usize);
+            println!(
+                "  原文窗口 [{lo},{hi}): {:?}",
+                shadow.chars[lo..hi]
+                    .iter()
+                    .map(|c| c.orig)
+                    .collect::<String>()
+            );
+            for i in lo..hi {
+                let c = &shadow.chars[i];
+                let mark = if (i as u32) >= s && (i as u32) < e {
+                    'T'
+                } else {
+                    'x'
+                };
+                println!(
+                    "    {mark} i={i} {:?} cls=0x{:x} digit={:?} homo={:?}",
+                    c.orig,
+                    c.cls.bits(),
+                    c.digit(),
+                    assets.homo.map.get(&c.orig)
+                );
+            }
+        }
+    }
+}
+
+/// 汉明距离 ≤1（等长）。
+fn hamming_le1(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.bytes().zip(b.bytes()).filter(|(x, y)| x != y).count() <= 1
+}
+
+/// 门禁：30 条人工确认水印 identity_recall 30/30 + boundary_precision 报告。
 ///
 /// 未达标时打印每条未命中样本的目标区间、实际 final 区间与边界 diff。
 #[test]
@@ -429,11 +550,7 @@ fn golden_wm_confirmed_recall() {
             boundary_hit += 1;
         }
         if !identity || best < 0.8 {
-            let spans: Vec<(u32, u32)> = out
-                .final_spans
-                .iter()
-                .map(|f| (f.start, f.end))
-                .collect();
+            let spans: Vec<(u32, u32)> = out.final_spans.iter().map(|f| (f.start, f.end)).collect();
             misses.push(format!(
                 "{id} target=[{s},{e}) final={spans:?} identity={identity} IoU={best:.3} digits={digit_pos:?} target_text={:?}",
                 line_text
