@@ -65,7 +65,8 @@ fn perf_pipeline_233w() {
 
     // 1. 建表（一次性，设为主要开销之外）。
     let t0 = std::time::Instant::now();
-    let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
+    let tables =
+        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
     fmt_report("BmpTables::build", 1, t0.elapsed());
 
     // 2. Shadow::build（目标 ≤5 ns/char）。
