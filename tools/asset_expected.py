@@ -5,15 +5,15 @@
 铁律（P5.9 S0.2）：
 1. **必须 import 仓库内 data/ad_scan.py**，不得在本脚本里抄写/近似任何字符表。
 2. import 失败必须非零退出并打印原因，**禁止静默降级**。
-3. 唯一允许的降级：环境缺 `homophone` 时，`CUTOFF_SET` 无法按权威口径计算；
-   此时 `cutoff` 输出 `null` 且带 `cutoff_error`，由 Rust 侧显式报告为“不可验证”，
-   其余集合照常导出（CORE/SUPP/标点/FOLD/phrases 均不依赖 homophone）。
+3. CUTOFF：环境缺 `homophone` 时走 `data/cutoff_cache.json` 的冻结 `chars`（3290），
+   按 `(cache ∪ CUTOFF_EXTRA) − CORE − SUPP` 重建，**不得输出 UNVERIFIABLE**。
 
 输出：`tools/asset_expected.tsv`（UTF-8，段式；`@tag` 后逐行字符，或 `字<TAB>值`）。
 """
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import sys
 import types
@@ -82,16 +82,25 @@ def main() -> int:
     core_words.update(extra_words)
     core_words_han = sorted(c for c in core_words if "\u4e00" <= c <= "\u9fff")
 
-    # homophone 缺失时 CUTOFF_SET 会退化为手写表（244 字），与冻结资产不符 → 显式置空。
+    # P6.0 S6：CUTOFF 必须可验证。环境无 homophone 时走 cutoff_cache.json 的冻结字符集。
     cutoff = None
     cutoff_error = None
     if homophone_ok and str(m.CUTOFF_FROM).startswith("常用字内反选"):
         cutoff = _chars(m.CUTOFF_SET)
     else:
-        cutoff_error = (
-            f"homophone 缺失或 CUTOFF_SET 非权威口径（CUTOFF_FROM={m.CUTOFF_FROM!r}），"
-            "cutoff 无法验证；其余集合不受影响"
-        )
+        cache_path = os.path.join(ROOT, "data", "cutoff_cache.json")
+        try:
+            with open(cache_path, encoding="utf-8") as cf:
+                cache = json.load(cf)
+            key = next(k for k in cache if k.strip() == "chars")  # 键可能带尾随空格
+            base = set(cache[key])
+            assert len(base) == 3290, f"cutoff_cache chars 应为 3290，实测 {len(base)}"
+            extra = set(getattr(m, "CUTOFF_EXTRA", set()))
+            cutoff = sorted((base | extra) - set(m.CORE) - set(m.SUPP))
+        except Exception as e:  # noqa: BLE001 - 必须显式报错
+            cutoff_error = f"cutoff_cache.json 不可用：{type(e).__name__}: {e}"
+            print(f"[asset_expected] ERROR: {cutoff_error}", file=sys.stderr)
+            return 1
 
     fold: dict[str, list[str]] = {}
     for tgt, srcs in m._FOLD_GROUPS.items():

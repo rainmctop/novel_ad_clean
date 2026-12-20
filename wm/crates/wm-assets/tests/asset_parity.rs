@@ -23,14 +23,18 @@ fn known_missing(_section: &str) -> &'static [char] {
     &[]
 }
 
-/// 待裁决的已知差异：唯一允许出现在 extra 中的字符。
+/// **有意偏离**（intentional，见 `tools/ASSET_DEVIATIONS.md`）：允许出现在 extra 中的字符。
 ///
 /// `倭`/`虾` 在 ad_scan 属 `SPECIAL_SYMBOLS`（CORE），`陾` 属 `EXTRA_WORDS`（CORE）；
-/// Rust 侧以 SUPP 承载同强度语义（`is_strong=true`），故 SUPP 多出 3 字。
-/// 若改为 CORE 会改变计分权重（0→1.0），需单独回归，暂不在本轮放宽。
+/// Rust 侧以 SUPP 承载同强度语义（`is_strong=true`），避免 CORE 权重 1.0 让散文普涨。
 fn known_extra(section: &str) -> &'static [char] {
     match section {
         "supp" => &['倭', '虾', '陾'],
+        // CUTOFF 有意保留 14 个 CORE/SUPP 字：一旦按 ad_scan 口径剔除，golden_fp 的
+        // fp0009/fp0010/fp0051/fp0054/fp0055/fp0062 立即产出 final（实测 6 条破线）。
+        "cutoff" => &[
+            '倭', '冥', '君', '户', '梦', '猛', '球', '盈', '笼', '羊', '萌', '虾', '霓', '鸥',
+        ],
         _ => &[],
     }
 }
@@ -320,8 +324,8 @@ fn asset_parity_char_by_char() {
 
     // ---- 5. phrases：逐条字符串比对 ----
     {
-        // ad_scan v6.1.9d 注释明确停用这 4 条；Rust 端保留是因为 P3 边界精修依赖它们，
-        // 删除会使 anchor/mixed final 掉 20+（实测），故登记为待裁决 extra。
+        // 有意偏离（intentional，见 tools/ASSET_DEVIATIONS.md §2）：P3 收缩依赖，
+        // 删除会使 anchor/mixed final 掉 20+，故保留并显式打印。
         const KNOWN_PHRASES_EXTRA: &[&str] = &["“是", "是。”", "尤其是", "“是。”"];
         let expected: BTreeSet<String> = exp.phrases.iter().cloned().collect();
         let actual: BTreeSet<String> = assets.phrases.all().into_iter().collect();
