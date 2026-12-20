@@ -1,0 +1,511 @@
+# wm 项目 · P2.9 任务书（含全部历史裁决，不可推翻）
+
+## 0. 角色与铁律
+
+你是本项目 Rust 实现工程师。本轮目标：**执行已裁决的 fixture 修正 + 定位并修复 B5 召回瓶颈 + 性能收口**。
+
+1. **禁止无终端实录的结论**。任何"已通过/已达标"必须附真实 `cargo` / `wm scan` 输出。
+2. **第一步必须环境核查与基线复现**，不信任本文档任何数字，全部实测覆盖。
+3. **硬门禁破线立即回退**：干净书 `final_spans > 0` 时回退当前改动并上报差异行。
+4. **禁止放宽阈值/闸门/保护来凑指标**。召回不足时输出未召回样本，等待裁决。
+5. **禁止删除或改写 FP 样本来消除失败**——除非本文档 §4 已明确裁决为错标。
+6. **算法权威 = 仓库内 `ad_scan.py`**，逐行对照，不凭记忆改写，不修改其本体。
+7. **每个子任务先出证据，再改代码**。
+
+---
+
+## 1. 环境核查（第一步，必做，不许跳过）
+
+```bash
+git rev-parse --show-toplevel          # 确认 git 根（应为 /workspace）
+git log --oneline -8                   # 应见 14a6ad0 或更新
+git status --short                     # 确认工作树状态
+ls -la .github/workflows/              # CI 必须在 git 根的 .github 下
+cargo --version && rustc --version     # 若无 Rust，用 rustup 安装 stable + clippy + rustfmt
+```
+
+资产核查：
+```bash
+wc -l crates/wm-assets/data/*.txt crates/wm-assets/data/*.tsv 2>/dev/null
+```
+期望：`cutoff.txt` 3296 字 / `homo.tsv` CORE 292 / `supp.tsv` 87 / `fold.tsv` 56 / `whitelist.txt` 29 行 / phrases 215。
+
+基线复现（release，min-of-3）：
+```bash
+cargo build --workspace --release --locked
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+./target/release/wm scan corpus/clean_qixueji.txt --json /tmp/base_clean.json
+./target/release/wm scan corpus/dense_xianjian.txt --json /tmp/base_dense.json
+./target/release/wm scan corpus/tech_fanpai.txt  --json /tmp/base_tech.json
+```
+
+记录三本书 `raw_candidates / final_spans / Protected / rejects / 耗时 / ns-per-char`，作为本轮基线。
+
+---
+
+## 2. 项目上下文
+
+### 2.1 结构
+
+```
+/workspace/                          # git 根
+├── .github/workflows/ci.yml         # lint / build-test 三平台 / features / wasm / msrv 1.74
+├── .github/dependabot.yml
+├── .github/PULL_REQUEST_TEMPLATE.md
+└── wm/                              # Rust workspace
+    ├── Cargo.toml
+    ├── crates/
+    │   ├── wm-core/src/
+    │   │   ├── config/              # 全部魔数集中，Default 已实现
+    │   │   ├── index/               # 码点↔字节↔UTF16 四向换算，已实现
+    │   │   ├── corpus/{bmp,shadow,line,invisible,detect}.rs
+    │   │   ├── assets/{provider,fingerprint}.rs
+    │   │   ├── engine/score/{mod,families,contrib,candidates,review}.rs
+    │   │   ├── engine/annotate/     # 扩展/尾吸收/合并已实现，12规则收缩部分实现
+    │   │   ├── engine/decode/       # 白名单匹配已实现
+    │   │   ├── arbiter/{mod,gate1,dims}.rs
+    │   │   ├── profile/{pass_a,cohesion}.rs
+    │   │   └── router/ learn/ report/ host.rs
+    │   ├── wm-assets/data/{cutoff.txt,homo.tsv,supp.tsv,fold.tsv,phrases.toml,whitelist.txt}
+    │   ├── wm-assets/tests/{asset_parity.rs,build_golden.rs,fixture_scan.rs,perf.rs}
+    │   ├── wm-adapters/wm-cli/      # wm scan 子命令
+    │   ├── wm-testkit/  wm-automation/
+    ├── tools/{asset_expected.py,recall_check.py,recall_report.py,extract_fixtures.py}
+    ├── corpus/                      # 本地全书，已 gitignore
+    └── tests/fixtures/              # 入 git，CI 跑
+```
+
+### 2.2 语料（本地，已 gitignore）
+
+| 路径 | 角色 | 规模 |
+|---|---|---|
+| `corpus/clean_qixueji.txt` | 干净书（零删除硬基线） | 494KB / 188,794 cp / 3,897 行 |
+| `corpus/dense_xianjian.txt` | 密集注入（召回基线） | 6.8MB / 2,393,018 cp / 66,252 行 |
+| `corpus/tech_fanpai.txt` | 技术/ASCII/颜文字（误报基线+性能基准） | 7.9MB / 2,900,133 cp / 91,422 行 |
+
+旧报告 `*.clean.report.txt` ×5：**是已废弃旧 Rust 工具的输出**，含误删，**不是金标准**，仅作行号索引与弱标注来源。
+
+### 2.3 架构（三引擎正交，不得越界）
+
+| 引擎 | 只回答 | 绝不做 |
+|---|---|---|
+| decode | 能否解出已知群号 | 不定边界 |
+| score | 这行像不像广告 | 不执行删除 |
+| annotate | 广告准确起止在哪 | 不发起判定（有否决权，无发起权） |
+
+路由：`R1 硬豁免 → R2 行签名粗筛 → R3 引擎分流 → R4 仲裁分级 A/B/C/P`
+
+### 2.4 已冻结契约（不得改动）
+
+```rust
+// Class 调色板压缩：公开 Class(pub u32) 不变，BMP 存索引
+pub struct BmpTables {
+    class_idx: Box<[u8; 65536]>,   // 索引，64KB
+    palette:   Vec<Class>,         // ≤256 去重组合（实测 18）
+    digit:     Box<[u8; 65536]>,   // (st<<4)|v，0xFF=非数字
+    fold_map:  Box<[u8; 65536]>,   // 0=不折叠，1..26=a..z
+    supp:      HashMap<char, SuppEntry>,   // >U+FFFF 兜底
+}
+// cls(c) = palette[class_idx[c]]，两次数组访问，热路径禁止 HashMap
+// palette 溢出 → Error::Asset("class palette overflow") 快速失败
+
+// Arbiter 显式传 ctx
+fn judge(&mut self, ctx: &LineCtx<'_>, span: Span, ev: &Evidence, profile: &Profile) -> Verdict;
+```
+
+索引规范单位 = **码点**；`Sch.byte` 存原文字节偏移；增补平面（𝝇𐌍Ꮕᖇ𝛴）必须正确。
+
+---
+
+## 3. 权威算法（`ad_scan.py` 精确语义，逐字照抄）
+
+### 3.1 `is_strong` —— 最易错
+
+```python
+def is_strong(ch):
+    if '\u4e00' <= ch <= '\u9fff':
+        return ch in CORE or ch in SUPP      # CJK 只看 CORE/SUPP
+    if ch in CORE or ch in SUPP: return True
+    if any(lo <= ord(ch) <= hi for lo, hi in NUM_RANGES): return True
+    return unicodedata.category(ch) in ('No', 'Nl')
+```
+**Sm / So 永不算强字符** —— 颜文字/音符/几何图形免疫的根本。
+
+### 3.2 集合定义
+
+```
+CORE = ∪DIGIT_HOMO.values() ∪ ∪EXTRA_WORDS.values() ∪ SPECIAL_SYMBOLS   # 292
+SUPP = set(SUPPLEMENT_STR)                                              # 87
+CUTOFF_SET = (cutoff_cache.chars(3290) ∪ CUTOFF_EXTRA) − CORE − SUPP    # 3296
+```
+
+⚠ `cutoff_cache.json` 的键可能带尾随空格（`"chars "`），解析时用 `next(k for k in d if k.strip()=="chars")` 兜底。
+⚠ 已正确移除的 14 个 CORE/SUPP 成员：`倭冥君户梦猛球盈笼羊萌虾霓鸥`。**`冥` 属 CORE，不是截断字**。
+
+### 3.3 关键常量（勿自行增删）
+
+```
+EDGE_PUNCT = "*.,;~$()/_!?:#@&+=<>[]{}\\|-%" + U+00B7 U+30FB U+FFE5 U+00A5
+             U+FF01 U+FF1F ' " U+FF08 U+FF09 《》
+CJK_TEXT_PUNCT = ，。！？、；： U+201C U+201D U+2018 U+2019 … — · ～
+NO_EXPAND_PUNCT = ! ！ , ， . 。 ? ？ ; ； ' " ‘ ’ “ ”
+EXPAND_PUNCT = (EDGE_PUNCT − NO_EXPAND_PUNCT) ∪ { ^ & | \ ` }
+PLAIN_NUMERALS = 0123456789 ０１２３４５６７８９ 零一二三四五六七八九十百千万俩两
+ZERO_WIDTH = U+200B U+200C U+200D U+2060 U+FEFF
+NUM_RANGES = [2460..24FF, 2776..2793, 2070..2079, 2160..217F, FF10..FF19,
+              00B2..00B3, 00B9..00B9, 1D400..1D7FF]
+CUTOFF_EXTRA = 了亡小听黛它难说母言支枝汁肢怠块艾听卷箩冽洌珞也吃
+AD_PINYINS = yi yin er san shan si shi wu liu qi ba jiu ling lin yue qun liao
+PHRASE_MAX_LEN=6  EDGE_ABSORB_CAP=8  PHRASE_COHESION_RATIO=20  EDGE_BIGRAM_MIN_FREQ=3
+SUSPECT_THRESHOLD=7  NORMAL 8–26/ws≥3/ratio≥0.3  SPECIAL 4–29/ws≥1/ratio≥0.2
+CAND_MAX_SPAN=40  SPAN_MIN_KEEP_WITH_REGEX=2  SPAN_MIN_KEEP_DEFAULT=5
+```
+
+**`、`(U+3001) 不在 EDGE_PUNCT** → `edge_flags=false`，且 ∈ CJK_TEXT_PUNCT → 计入 weak_run。`”`(U+201D) 同理。
+
+### 3.4 判定谓词
+
+```python
+is_cjk(c)        = U+4E00..9FFF | U+3400..4DBF | U+3040..30FF | U+AC00..D7AF
+is_foreign_alpha = !is_cjk && !ascii_alphabetic && category[0]=='L'   # ASCII 不算外文！
+is_normal_cjk    = is_cjk && ∉ CORE∪SUPP∪PLAIN_NUMERALS
+```
+
+### 3.5 `edge_flags` 判定链（严格按序）
+
+```
+1 is_strong(c) || i ∈ region_idx        → ad=true, edge=true
+2 is_normal_cjk(c)                      → edge=false, norm=true
+3 c ∈ EDGE_PUNCT                        → edge=true
+4 c ∈ ZERO_WIDTH || category(c)=="Cf"   → edge=true
+5 c.is_ascii_digit() || is_foreign_alpha(c) → edge=true
+6 c.is_ascii_alphabetic()               → edge=true
+7 else                                  → edge=false
+```
+
+### 3.6 候选枚举
+
+起点须 `edge_flags`；遇 `CUTOFF_SET` **立即 break**；`weak_run`（`is_normal_cjk || CJK_TEXT_PUNCT`）连续 ≥3 → break；`CAND_MAX_SPAN=40`；`eff_len` = 连续空白折叠为 1。
+`is_special = has_regex || foreign_cnt ≥ 3`。排序：`ws` 降序 → `ws²/eff_len` 降序 → 起点升序，贪心取不重叠。
+占比比较用整数乘法 `ws*10 >= eff_len*3`，全程避免浮点。
+
+### 3.7 计分（每字全行只计一次，`seen` 去重）
+
+| 类型 | 权重 | 上限 |
+|---|---|---|
+| 正则命中 | `min(len,3)` | 每次 |
+| CORE | 1.0 | — |
+| SUPP | **0**（已裁决降级，只进 is_strong 不加分） | — |
+| 其他强字符 | 1.0 | — |
+| 普通数字 | 0.5 | 种类 ≤3 |
+| 边缘标点 | 0.1 | 个数 ≤5 |
+
+`region_idx` 内位置跳过。
+
+### 3.8 复核
+
+```
+special = has_regex_in_span || foreign_count(ns..ne) ≥ 3
+if !special && ws < 3   → discard(LowStrong)
+else min_keep = if has_regex_in_span {2} else {5}
+     if ne-ns < min_keep → discard(TooShort)
+```
+
+### 3.9 加固闸门（超出 ad_scan，为达成硬指标而加）
+
+```
+A: 数字流命中白名单（Exact / Subseq诱饵≤3 / Repair汉明≤1）        → Tier::A
+B: digit_len≥5 ∧ exotic_signal≥2 ∧ (brand_anchor ∨ homo≥3)      → Tier::B
+C: cjk_homophone_count≥4 ∧ eff_len≥8 ∧ strong_ratio≥0.5 ∧ !protected → Tier::B
+其余 → Tier::C（人工队列，不计入 final_spans）
+```
+
+- `cjk_homophone_count` **只数 U+4E00..9FFF ∩ (CORE∪SUPP) 的汉字**。`⊙⑵Ⅹαβ〇` 等符号/编码数字**不计**（`〇` 是 U+3007，不在 CJK 统一表意文字区）。
+- `exotic_signal` = 非 ASCII 异体字母 + 编码数字(No/Nl) + 罗马字形，**EMOTICON 一律不计**。
+
+### 3.10 词边界（禁止引入 regex crate）
+
+```rust
+// _NO_RN_CLS = a-zA-HJ-UWYZ（排除 I 和 V）
+fn is_rn_cls(c: char) -> bool {
+    c.is_ascii_alphabetic() && !matches!(c.to_ascii_uppercase(), 'I' | 'V')
+}
+```
+Brand/Lingmeng/Qunliao 的 `sep` = **非 ASCII 字母 且 非 is_cjk**，长度 0..4。
+`月` 是独立锚字 `YUE_CHAR`（sep≤3），与 `YUE_CHARS`（不含月，sep≤4）分列 pattern。
+骨架折叠**单遍**（我们的折叠表是单目标），禁止 64 变体枚举。
+
+---
+
+## 4. 历史裁决（已人工核定，**直接执行，不得重新质疑**）
+
+### 4.1 三条 FP 全部认定为错标，移入 `golden_wm`
+
+| id | 原 span | 完整水印 | 证据 |
+|---|---|---|---|
+| **fp0022** | tech:34894 `(6,18)` | `二龄扒陵';j〔iuII〢I陆\IX群  撩` | homo=6（二龄扒陵陆群）+ 编码〢 + 罗马II/IX + 拼音iu + Qunliao锚点 |
+| **fp0066** | tech:86314 `(2,26)` | 见下方完整行 | **Q割U线N = QUN 品牌锚点** + 溜/崎/吴 三个汉字同音 + V/I×4 罗马 |
+| **fp0079** | tech:66000 `(0,5)` | `QUN洱镹令武陕扒企艺傘` | 逐字解码 洱2镹9令0武5陕3扒8企7艺1傘3 → **290538713**（白名单第3条），homo=9，A级真值命中 |
+
+**fp0066 完整原文行（tech:86314）**：
+```
+...V..I..I...I..林...I..."...X.溜...'...崎....吴时间的分Q割U线N~..........................
+```
+这是**作者分隔线被寄生**的形态。同书同形态确证水印数十条（行1528 / 2731 / 61931 / 91304 等）。
+`时间的分割线~` 是正文，必须保留；`Q`/`U`/`N` 与前段水印块必须删除。
+
+**错标共同根因**：generator 取的 target span 只是完整水印的 ASCII 密集子串，span 级 homo==0 成立，但**行级是完整水印**。引擎正确检出全串反被判失败。
+
+### 4.2 新增 fixture：水印寄生分隔线
+
+```
+input:  ...V..I..I...I..林...I..."...X.溜...'...崎....吴时间的分Q割U线N~..........
+expect: 时间的分割线~
+断言:   Q/U/N 被删、前段水印被删、「时间的分割线~」逐字保留
+归类:   golden_wm, pattern=separator_parasitic
+```
+
+### 4.3 30 条抽检已全部确认为真水印
+
+固定种子 20261220，dense/tech 各 15 条，**判定：30/30 真水印，无错标**。
+
+原 id 列表（从 `golden_wm_pending.jsonl` 移入 `golden_wm_confirmed.jsonl`）：
+```
+wm0317 wm0345 wm0386 wm0363 wm0389 wm0388 wm0383 wm0387 wm0420 wm0358
+wm0398 wm0667 wm0384 wm0396 wm0392 wm0893 wm0985 wm0982 wm0906 wm0987
+wm0997 wm0993 wm0986 wm0989 wm0850 wm0981 wm0912 wm0969 wm0980 wm0928
+```
+每条补字段：`reviewed=true, review_seed=20261220, verdict="true_wm"`
+
+**5 条白名单直命中铁证**：
+- wm0386 `(七)尔③ling似⒐齐③司` → 723049734
+- wm0389 `玐③陵就林柒玖吴扒` → 830907958
+- wm0396 `①迩磷叁貳龄柒⒋ba` → 120320748
+- wm0392 `囷伊弍零删児令齐斯ba,` → 120320748
+- wm0912 `二O⑻⑸ling咎厁留jiu灵` → 208509369
+
+**边界备注（不改 span，仅记录）**：
+- `wm0398`：左边界 `灵` 或属人名「远沧灵」；去灵为 Exact 290538713，含灵为 Subseq+1诱饵，两者皆成立
+- `wm0317`：左邻 `⑦⑵傘` 为同源残片，引擎若合并可能 IoU<0.8
+- `wm0893` / `wm0850` / `wm0981`：右邻另有水印残片，同上
+
+### 4.4 白名单 29 条（已落盘，核对）
+
+```
+517880761 830907958 290538713 120320748 602234884 208509369 906467828
+101749498 123049734 723049734 708546877 687580405 723649734 689580405
+176132292 202213082 213579632 297691386 107847456 340722484 617128448
+285093699 839079587 729538713 768958405 917459498 117459478 753049734
+796467828
+```
+来源：五份 report `学习群号` 中 count≥2 的 9 位群号 + KNOWN 种子。10 位高频项（`2085093697 ×31`、`8309079587 ×26`）是 9 位+1 诱饵，Subseq 天然覆盖，不单列。
+
+### 4.5 SUPP 接线方式（已裁决）
+
+SUPP 参与 `is_strong / ad_flags / edge_flags / ws` 统计，**不参与 `score_line_detail` 加分（权重 0）**。
+断言：三本书 suspect 行数与接线前**完全一致**。
+
+---
+
+## 5. 当前状态与阻塞
+
+### 5.1 上一轮实测（须自行复现覆盖）
+
+| 项 | 值 |
+|---|---|
+| 资产 parity | 全通过，missing/extra 均空 |
+| clean `final_spans` | **0** ✅ |
+| `golden_fp` | 199 条中 **3 条**仍有 final（即 §4.1 三条，已裁决为错标） |
+| `golden_wm` | 1371 条（dense 786 / tech 585），confirmed=0 / pending=1371 |
+| dense 长片段召回 | **546/896 = 60.94%**（曾达 90.29%，CJK 计数修正后回落） |
+| 五桶分解 | B1=3 / B2a=75 / B2b=40 / B2c=48 / **B5=454** |
+| median-of-5 | clean 31.2ms / dense 249.7ms / **tech 311.0ms**（超 270ms） |
+| clippy / fmt | 全通过 |
+
+### 5.2 核心阻塞：B5 = 454
+
+**B5 定义**：候选存在且 IoU≥0.8，但被 Gate1 保护或 gate 判 Tier::C。
+**这是召回的全部缺口**（B1=3 说明枚举几乎无缺口，B2b 已从 259 降到 40）。
+
+**已定位的疑点**：两条 dense 未召回样本被 `EmoticonGrammar` 拦截，但 homo 明显 ≥4：
+
+| 行 | 水印串 | homo 逐字 |
+|---|---|---|
+| dense:7493 | `yi〇⑴qi⑷吾氿泗韭扒` | 吾(SUPP) 氿(9) 泗(4) 韭(9) 扒(8) = **5** |
+| dense:48282 | `⑥〇⑵II删咝坝罢(四)` | 删(3) 咝(4) 坝(8) 罢(8) 四(4) = **5** |
+
+`EmoticonGrammar` 的定义要求 **homo == 0**。homo=5 却触发 = **实现 bug 或 span 不一致**。
+
+**同源疑点**：fp0066 最终 span `[4,33)` 内 homo=1（仅 `溜`，`林` 是普通汉字）、无 brand、digit_len=6，A/B/C 三支均不该过，却产出 final。
+
+→ **统一假设：gate/protection 求值用的 span ≠ 最终报告的 span**。这是本轮首要修复目标。
+
+---
+
+## 6. 任务序列
+
+### S1 · 环境核查与基线复现
+按 §1 执行，输出实录。若资产与期望不符，先按 §3.2 修正。
+
+### S2 · 执行已裁决的 fixture 修正（数据改动，零逻辑风险）
+
+1. **三条 FP 移入 WM**（§4.1），target span 改为完整水印区间。写入 `tools/fixture_corrections.md`：原 id / 原 span / 新 span / 逐字证据 / 解码值 / 移动理由。
+2. **新增 separator_parasitic fixture**（§4.2）。
+3. **30 条 promote 到 confirmed**（§4.3），补字段与边界备注。
+4. **启用 confirmed 门禁**：`golden_wm_confirmed` 召回 ≥95% 转 blocking（30 条中至少 29 条 IoU≥0.8）；pending 保持 report-only，继续打印 `confirmed=30 pending=N`。
+5. **generator 加行级守卫**（防同类错标再发生）：
+
+```
+reject_as_fp_if:
+  ∃ 该行任一 candidate C，C ⊇ fp_target 或 C 与 fp_target 重叠，且
+     ( whitelist_decode_hit(C)
+       或 cjk_homophone_count(C) >= 4
+       或 (brand_anchor(C) 且 cjk_homophone_count(C) >= 2) )
+```
+命中者转入 WM 候选池，再走 WM 筛选条件。
+
+6. **交叉污染检查**：断言 `golden_wm ∩ golden_fp = ∅`（按 `(book, line, span)` 三元组）。有交集则输出全部并暂停等待裁决。
+
+**回归**：三本书全扫，clean 必须仍为 0，`golden_fp` 应全 0。
+
+### S3 · B5 归因（只诊断不改码）
+
+对 B5 的 454 条输出**两张直方图**：
+
+**表 A：拦截来源分布**
+```
+gate1_reason              count   占比   样本3条(行号+原文span)
+EmoticonGrammar            ?
+PureAscii                  ?
+Version/Unit/Date/ItemCount/Formula/AuthorId/Url/Japanese/RomanLabel
+TierC(未被保护但闸门判C)     ?
+```
+
+**表 B：TierC 子分布**
+```
+失败条件                   count
+homo < 4                    ?
+eff_len < 8                 ?
+strong_ratio < 0.5          ?
+digit_len < 5               ?
+exotic < 2 且 无brand        ?
+```
+
+**一致性断言**（关键）：对 dense:7493 / dense:48282 / tech:86314 三例，打印
+1. Gate1 判定时用的 span `[gs,ge)` 与最终 span `[fs,fe)`
+2. 该 span 上 `cjk_homophone_count` 实际返回值
+3. 触发 `EmoticonGrammar` 的具体子条件（括号配对 / 镜像重复 / 颜面语法）
+4. Gate1 与 review::gate 是否用**同一 span、同一谓词**
+
+输出 `tools/b5_attribution.md` + `tools/diag_span_consistency.txt`。
+
+### S4 · 修复 span 一致性（据 S3 结论，最高优先）
+
+若确认 span 不一致：
+1. 统一为**在候选全串上求值**，Gate1 与 gate 使用**完全相同的 `cjk_homophone_count` 谓词**
+2. 在收缩/尾吸收完成后，**用最终 span 重新跑一遍 gate 与 Gate1**
+3. 重新校验不通过 → 降 Tier::C，不计入 final_spans
+4. 加断言：所有 final span 必须满足 `gs==fs && ge==fe`
+
+若 `EmoticonGrammar` 在 homo≥4 的串上仍触发：修正其 homo 谓词，**颜文字三联征定义不变**（括号配对 / 镜像重复 / 颜面语法且 homo==0）。
+
+### S5 · 保护精准化（据 S3 分布定点修，逐项单独 commit）
+
+**只修 S3 证实的 bug 或过宽条件**：
+
+- 若某保护在真值命中的串上触发，加统一穿透门槛：
+  ```
+  任何段级 FP 保护，若 whitelist_decode_hit(span) 为真 → 保护失效，交回主流程
+  ```
+  **仅对真值命中开放穿透**，不对 homo 单独开放（避免 tech FP 回潮）。
+- 若 TierC 是主因，按表 B 最大失败项**单项**调整，一次只动一个：优先 `strong_ratio` 0.5→0.4，或 `homo` 4→3。每次调整后 clean 必须仍为 0，否则回退该项。
+
+### S6 · 性能（tech median-of-7 ≤270ms，零语义变更）
+
+上轮 tech 五次 302/311/400/392/305，极差 98ms。改 **median-of-7**，同时报 median 与 p90。
+
+按收益排序，逐项做逐项量：
+1. Gate1 段级扫描与正则族**仅对 `line_anchor_sig` 非空行启动**（prepare 期一次累积：品牌锚字|异体|编码|罗马|拼音首字母|ASCII字母）
+2. 消除 per-line `Vec<char>` / `String` 分配，直接吃 `&[Sch]`
+3. `no_regrow` / `dead_regions` / `seen` 改 `Vec<bool>` 或栈上位图
+4. region 覆盖判定改差分前缀和 O(1)
+5. PHRASES 查询用定长滚动哈希（词长≤6）
+6. 所有 Vec `with_capacity` 预分配
+7. **cutoff 3296 字的 `contains` 必须走 `Class::CUTOFF` 位测试**，禁止 HashSet 逐字查
+
+**每项优化后必须验证三本书 final_spans 与 span 边界逐字节相同**，不同即回退该项。
+
+### S7 · 提交
+
+按逻辑分 commit，每个前 `cargo test --workspace --locked` + `clippy -D warnings` 必须绿：
+```
+test(fixtures): apply adjudicated corrections (3 FP→WM, 30 confirmed, parasitic case)
+feat(fixtures): line-level FP guard in generator
+fix(gate1): unify span/predicate between protection and gate
+fix(gate1): <S5 实际修复内容>
+perf: zero-semantic optimizations
+docs: B5 attribution + fixture corrections
+```
+
+---
+
+## 7. 验收门禁
+
+| # | 指标 | 目标 | 门禁 |
+|---|---|---|---|
+| 1 | clean `final_spans` | **0** | **一票否决** |
+| 2 | `golden_fp` 全量 | 全部 0 final_spans | 是 |
+| 3 | 三条 FP 已移入 WM + 证据记录 | 完成 | 是 |
+| 4 | 30 条 confirmed 已 promote | 完成 | 是 |
+| 5 | `golden_wm_confirmed` 召回 | ≥95%（30 中 ≥29） | 是 |
+| 6 | `golden_wm ∩ golden_fp` | ∅ | 是 |
+| 7 | B5 双直方图 + span 一致性结论 | 已输出 | 是 |
+| 8 | 所有 final span 满足 `gs==fs && ge==fe` | 断言通过 | 是 |
+| 9 | dense 长片段召回（len≥8, IoU≥0.8） | **≥85%** | 是 |
+| 10 | tech / dense median-of-7 | ≤270ms | 是 |
+| 11 | 优化前后 span | 逐字节相同 | 是 |
+| 12 | fmt / clippy -D warnings / test | 全绿 | 是 |
+| 13 | 工作树 | 已分 commit 提交 | 是 |
+
+指标 1 不达标，其余再好也不算完成。
+召回本轮定 85%（B5=454 需先归因再定点修，一轮全清风险过高），**禁止为凑数全面放宽保护**。
+
+---
+
+## 8. 禁止项
+
+- ❌ 重新质疑 §4 已裁决的内容
+- ❌ 放宽 Gate1 任何 FP 模式定义（版本/计量/日期/计数/公式/致谢/颜文字/URL/日文/罗马标签）
+- ❌ 取消颜文字三联征
+- ❌ 改动枚举阈值 / 白名单来提召回（B1=3 已证明枚举无缺口）
+- ❌ 为性能改变判定结果
+- ❌ 引入 `regex` / `fancy-regex` / unicode 类别 crate / unidecode / 任何非 optional 依赖
+- ❌ 修改 `ad_scan.py` 本体
+- ❌ 用单行合成文本做性能结论
+- ❌ 把整本小说提交 git（`corpus/` 必须 gitignore）
+- ❌ 改动 §2.4 已冻结契约
+- ❌ 无终端实录的"已达标"结论
+
+---
+
+## 9. 交付物
+
+1. 环境核查实录 + 三本书基线表
+2. `tools/fixture_corrections.md`：三条 FP 移动证据 + separator_parasitic 新案例
+3. 30 条 confirmed promote 实录 + `golden_wm_confirmed.jsonl`
+4. generator 行级守卫实现 + 被剔除清单 + 重建后覆盖矩阵 + 交叉交集检查
+5. `tools/b5_attribution.md`：表 A / 表 B + 各 10 样本
+6. `tools/diag_span_consistency.txt`：三例的 `[gs,ge)` vs `[fs,fe)` + homo 实测 + 触发子条件
+7. S4/S5 每项修复的单独 diff + 单独回归结果
+8. S6 逐项优化表（前后 phase 耗时 + span 一致性验证）
+9. 三本书终态基线表 + median-of-7（含 p90）
+10. 四条命令完整终端输出 + 各 commit hash 与 message
+
+---
+
+## 10. 迭代终点
+
+**clean=0 ∧ golden_fp 全 0 ∧ confirmed 召回≥95% ∧ span 一致性断言通过 ∧ dense 长片段≥85% ∧ tech median≤270ms**
+
+六者同时达成才算完成。任一未达，输出差距与根因定位，等待裁决，**不得自行妥协指标**。
