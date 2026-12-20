@@ -888,3 +888,52 @@ pub fn refine(
     }
     (out, rejects)
 }
+
+#[cfg(test)]
+mod p6_tests {
+    use super::*;
+    use crate::corpus::bmp::testdata::tables;
+    use crate::corpus::shadow::Shadow;
+
+    /// P6.0 S2.3 断言：EXTRA_WORDS 补入 CORE 后，边缘扩展必须能纳入 麇/囷。
+    #[test]
+    fn p6_expand_extra_words_core() {
+        let t = tables();
+        let sh = Shadow::build("ba彡另⑼⊙qi究巫芭麇", &t);
+        assert!(is_expandable(&sh.chars[sh.chars.len() - 1]), "麇 必须可扩展");
+        assert!(is_expandable(&{
+            let s2 = Shadow::build("囷", &t);
+            s2.chars[0]
+        }), "囷 必须可扩展");
+    }
+
+    #[test]
+    fn p6_expand_right_includes_jun() {
+        let t = tables();
+        let sh = Shadow::build("ba彡另⑼⊙qi究巫芭麇", &t);
+        let ridx = vec![false; sh.chars.len()];
+        let phrases = HashSet::new();
+        let line = Line {
+            chars: &sh.chars,
+            ridx: &ridx,
+            phrases: &phrases,
+        };
+        let (ns, ne) = expand(&line, 0, sh.chars.len() - 1, &HashSet::new());
+        assert_eq!((ns, ne), (0, sh.chars.len()), "右扩展应纳入 麇");
+    }
+
+    #[test]
+    fn p6_expand_left_includes_qun() {
+        let t = tables();
+        let sh = Shadow::build("囷伊弍零删児令齐斯ba,", &t);
+        let ridx = vec![false; sh.chars.len()];
+        let phrases = HashSet::new();
+        let line = Line {
+            chars: &sh.chars,
+            ridx: &ridx,
+            phrases: &phrases,
+        };
+        let (ns, ne) = expand(&line, 1, sh.chars.len(), &HashSet::new());
+        assert_eq!((ns, ne), (0, sh.chars.len()), "左扩展应纳入 囷");
+    }
+}

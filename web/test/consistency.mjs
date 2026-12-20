@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import init, { WmEngine, cp_to_utf16, utf16_to_cp } from '../pkg/wm_wasm.js';
+import init, { WmEngine, cp_to_utf16, utf16_to_cp, initSync } from '../pkg/wm_wasm.js';
 
 const die = (m) => { console.error('FAIL:', m); process.exit(1); };
 
@@ -25,7 +25,13 @@ const root = new URL('../../', import.meta.url).pathname;
 const fp = readFileSync(join(root, 'wm/tests/fixtures/golden_fp.jsonl'), 'utf8')
   .split('\n').filter(Boolean).slice(0, 50);
 
-await init();
+// Node 的 fetch 不支持 file://，不能直接 await init()；显式注入 wasm 字节。
+const wasmBytes = readFileSync(new URL('../pkg/wm_wasm_bg.wasm', import.meta.url));
+try {
+  await init({ module_or_path: wasmBytes });
+} catch {
+  initSync(wasmBytes);
+}
 const engine = new WmEngine();
 const dir = mkdtempSync(join(tmpdir(), 'wm-'));
 
