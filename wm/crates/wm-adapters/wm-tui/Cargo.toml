@@ -17,4 +17,4 @@ ratatui = ["dep:ratatui"]
 
 [dependencies]
 wm-core.workspace = true
-ratatui = { version = "0.28", optional = true }
+ratatui = { version = "0.30", optional = true }
