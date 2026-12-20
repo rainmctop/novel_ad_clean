@@ -440,10 +440,10 @@ fn scan_version_numbers(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
 /// 计量单位。
 const UNITS: &[&str] = &["℃", "ml", "px", "μg", "%", "cm", "kg", "m3", "PM"];
 
-/// P6.0 S4.3：计量保护的数字部分**只认 ASCII 0-9 / 全角 ０-９**。
+/// P6.0 S4.2/S4.3：计量与物品计数的数字部分**只认 ASCII 0-9 / 全角 ０-９**。
 /// 谐音字、编码数字（⑵）、罗马数字、苏州码（〢）+ 单位不构成计量。
 #[inline]
-fn is_measurement_digit(sch: &Sch) -> bool {
+fn is_plain_arabic_digit(sch: &Sch) -> bool {
     sch.orig.is_ascii_digit() || ('０'..='９').contains(&sch.orig)
 }
 
@@ -451,18 +451,18 @@ fn is_measurement_digit(sch: &Sch) -> bool {
 fn scan_measurements(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
     let n = chars.len();
     for i in 0..n {
-        if !is_measurement_digit(&chars[i]) {
+        if !is_plain_arabic_digit(&chars[i]) {
             continue;
         }
         let start = i;
         let mut k = i;
-        while k < n && is_measurement_digit(&chars[k]) {
+        while k < n && is_plain_arabic_digit(&chars[k]) {
             k += 1;
         }
         // 可选小数点+数字
-        if k < n && chars[k].orig == '.' && k + 1 < n && is_measurement_digit(&chars[k + 1]) {
+        if k < n && chars[k].orig == '.' && k + 1 < n && is_plain_arabic_digit(&chars[k + 1]) {
             k += 1;
-            while k < n && is_measurement_digit(&chars[k]) {
+            while k < n && is_plain_arabic_digit(&chars[k]) {
                 k += 1;
             }
         }
@@ -556,9 +556,9 @@ fn scan_item_counts(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
         let c = chars[i].orig;
         if c == 'X' || c == 'x' || c == '×' {
             // X + 数字
-            if i + 1 < n && is_digit_char(&chars[i + 1]) {
+            if i + 1 < n && is_plain_arabic_digit(&chars[i + 1]) {
                 let mut k = i + 1;
-                while k < n && is_digit_char(&chars[k]) {
+                while k < n && is_plain_arabic_digit(&chars[k]) {
                     k += 1;
                 }
                 hits.push(ProtectHit {
@@ -568,19 +568,19 @@ fn scan_item_counts(chars: &[Sch], hits: &mut Vec<ProtectHit>) {
                 });
             }
         }
-        if is_digit_char(&chars[i]) {
+        if is_plain_arabic_digit(&chars[i]) {
             // 数字 + X/x/× + 数字
             let start = i;
             let mut k = i;
-            while k < n && is_digit_char(&chars[k]) {
+            while k < n && is_plain_arabic_digit(&chars[k]) {
                 k += 1;
             }
             if k < n {
                 let c2 = chars[k].orig;
                 if c2 == 'X' || c2 == 'x' || c2 == '×' {
                     k += 1;
-                    if k < n && is_digit_char(&chars[k]) {
-                        while k < n && is_digit_char(&chars[k]) {
+                    if k < n && is_plain_arabic_digit(&chars[k]) {
+                        while k < n && is_plain_arabic_digit(&chars[k]) {
                             k += 1;
                         }
                         hits.push(ProtectHit {
@@ -1160,5 +1160,24 @@ mod tests {
             !measurement_hit("宭〢%艺（七〶）溜1〜删〖⒉贰⑼"),
             "mixed:11174 不得再被 Measurement 保护"
         );
+    }
+
+    fn item_count_hit(text: &str) -> bool {
+        let sh = Shadow::build(text, &tables());
+        run_gate1(text, &sh.chars)
+            .protected
+            .iter()
+            .any(|h| h.reason == ProtectReason::ItemCount)
+    }
+
+    /// P6.0 S4.2：物品计数的数字同样只认 ASCII/全角；谐音字不得构成 `x起` 式假计数。
+    #[test]
+    fn p60_item_count_tightened() {
+        for t in ["x7", "10x10", "×3", "X12"] {
+            assert!(item_count_hit(t), "{t} 仍应受物品计数保护");
+        }
+        for t in ["x起", "X师", "⒉x⑶", "x七"] {
+            assert!(!item_count_hit(t), "{t} 不得构成物品计数保护");
+        }
     }
 }
