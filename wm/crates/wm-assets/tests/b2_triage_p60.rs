@@ -156,8 +156,6 @@ fn diag_gate_line() {
     let book = std::env::var("WM_BOOK").unwrap_or_else(|_| "anchor_zhengpai".into());
     let line_no: usize = std::env::var("WM_LINE").expect("WM_LINE").parse().unwrap();
     let assets = load_assets().expect("assets");
-    let tables =
-        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
     let engine = ScoreEngine {
         whitelist: assets.whitelist.entries.clone(),
         phrases: assets.phrases.all(),
