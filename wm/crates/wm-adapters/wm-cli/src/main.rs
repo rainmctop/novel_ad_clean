@@ -21,6 +21,7 @@ struct LineRec {
     raw: Vec<(u32, u32, String)>,
     candidates: Vec<(u32, u32, String)>,
     final_spans: Vec<(u32, u32, String)>,
+    gate_eval_spans: Vec<(u32, u32, String)>,
     protected: Vec<(u32, u32, String)>,
     gate1: Vec<String>,
     rejects: Vec<String>,
@@ -315,6 +316,7 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
     let raw = to_pairs(&out.raw_candidates);
     let candidates = to_pairs(&out.candidates);
     let final_spans = to_pairs(&out.final_spans);
+    let gate_eval_spans = to_pairs(&out.gate_eval_spans);
     let protected: Vec<(u32, u32, String)> = out
         .protected
         .iter()
@@ -355,6 +357,7 @@ fn build_rec(no: u32, out: &ScoreOut, chars: &[wm_core::corpus::shadow::Sch]) ->
         raw,
         candidates,
         final_spans,
+        gate_eval_spans,
         protected,
         gate1,
         rejects,
@@ -374,13 +377,14 @@ fn print_line(rec: &LineRec) {
         }
     };
     println!(
-        "L{:<6} score={:>6.2} suspect={} raw={} cand={} final={} protected={}",
+        "L{:<6} score={:>6.2} suspect={} raw={} cand={} final={} gate={} protected={}",
         rec.no,
         rec.score,
         if rec.suspect { "Y" } else { "n" },
         fmt(&rec.raw),
         fmt(&rec.candidates),
         fmt(&rec.final_spans),
+        fmt(&rec.gate_eval_spans),
         fmt(&rec.protected),
     );
 }
@@ -477,6 +481,7 @@ fn to_json(book: &str, summary: &Summary, recs: &[LineRec], ns_per_char: f64) ->
         write_spans(&mut out, "raw_candidates", &r.raw);
         write_spans(&mut out, "candidates", &r.candidates);
         write_spans(&mut out, "final_spans", &r.final_spans);
+        write_spans(&mut out, "gate_eval_spans", &r.gate_eval_spans);
         write_spans(&mut out, "protected", &r.protected);
         let _ = write!(out, ", \"rejects\": [");
         for (j, jr) in r.rejects.iter().enumerate() {

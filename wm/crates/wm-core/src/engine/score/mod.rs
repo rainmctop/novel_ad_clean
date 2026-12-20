@@ -20,7 +20,7 @@ use std::collections::HashSet;
 use crate::arbiter::gate1::{self, ProtectHit, ProtectReason};
 use crate::assets::Assets;
 use crate::config::ScoreConfig;
-use crate::corpus::shadow::{Class, Sch};
+use crate::corpus::shadow::Sch;
 use crate::engine::{CharContrib, Engine, EngineOut, LineCtx, RegexHit};
 use crate::profile::Profile;
 use crate::report::{Span, Tier};
@@ -54,10 +54,12 @@ pub struct ScoreOut {
     pub regions: Vec<Span>,
     /// 候选枚举全量（**仅诊断，不设门禁**）。
     pub raw_candidates: Vec<Span>,
-    /// Gate1 候选保护后的幸存候选（复核前，兼容旧语义）。
+    /// Gate1 候选保护后的幸存候选（边界为复核前，供诊断）。
     pub candidates: Vec<Span>,
     /// 复核 + 加固闸门后的最终片段（**门禁指标**）。
     pub final_spans: Vec<Span>,
+    /// 与 `final_spans` 一一对应的加固闸门求值区间（F1 审计）。
+    pub gate_eval_spans: Vec<Span>,
     /// 复核通过但加固闸门判 `Tier::C` 的片段数（**诊断**，不入 `final_spans`）。
     pub tier_c_count: u32,
     /// Gate1 命中（行级/段级/颜文字/无同音字）。
@@ -161,7 +163,7 @@ impl ScoreEngine {
         let punct_pts = c_out.punct_pts;
         let score = regex_pts + char_pts + plain_pts + punct_pts;
 
-        // ---- 5. 候选枚举 + Gate1 候选保护 ----
+        // ---- 5. 候选枚举 + 最终区间 Gate1 保护 ----
         let raw_cands = candidates::enumerate_candidates(chars, &regions, &region_mask, cfg);
         let raw_candidate_spans: Vec<Span> = raw_cands
             .iter()
@@ -173,67 +175,85 @@ impl ScoreEngine {
             .iter()
             .map(|h| (h.start, h.end, h.reason))
             .collect();
+        let veto_for = |s: usize, e: usize, sig: &review::SpanSignals| {
+            span_marks.iter().find_map(|&(ps, pe, reason)| {
+                let overlap = (s as u32) < pe && (e as u32) > ps;
+                // Fix B：仅 PureAscii 可由足量同音字、品牌+同音字或白名单解码穿透。
+                let pure_ascii_bypass = reason == ProtectReason::PureAscii
+                    && (sig.cjk_homo >= 3
+                        || (sig.brand && sig.cjk_homo >= 2)
+                        || self
+                            .whitelist
+                            .iter()
+                            .any(|w| review::whitelist_match(&sig.digits, w)));
+                (overlap && !pure_ascii_bypass).then_some(reason)
+            })
+        };
+
         let mut protected: Vec<ProtectHit> = g1.protected;
         let mut cand_spans: Vec<Span> = Vec::new();
+        let mut survivor_pairs: Vec<(usize, usize)> = Vec::with_capacity(raw_cands.len());
         for (cs, ce) in raw_cands {
             let (cs, ce) = (cs as usize, ce as usize);
             if cs >= ce {
                 continue;
             }
-            // 候选与段级保护区间重叠 → 保护。
-            //
-            // 例外（P2.5 修复 B）：`PureAscii` 命中仅表示「区间内嵌有一段纯 ASCII 串」，
-            // 而真实水印常把拼音/罗马嵌入 CJK 同音字流（如 `令斯IX祁san司` 的 `san`）。
-            // 若候选**自身**已有足量水印证据（CJK 同音字 ≥3 或品牌锚点），则不得被
-            // 内嵌的纯 ASCII 子串整体否决，应交最小复核 + 加固闸门裁决。
-            let homo = gate1::cjk_homophone_count(chars, cs, ce);
-            let has_brand = chars[cs..ce].iter().any(|s| s.cls.contains(Class::BRAND));
-            let veto = span_marks.iter().find(|&&(s, e, reason)| {
-                (cs as u32) < e
-                    && (ce as u32) > s
-                    && !(reason == ProtectReason::PureAscii && (homo >= 3 || has_brand))
-            });
-            if let Some(&(_, _, reason)) = veto {
-                protected.push(ProtectHit {
-                    start: cs as u32,
-                    end: ce as u32,
-                    reason,
-                });
-                continue;
+            // 收缩前命中只决定诊断候选列表，不再提前终止；最终是否保护必须在收缩后重判。
+            survivor_pairs.push((cs, ce));
+            let sig = review::analyze_span(chars, cs, ce);
+            if veto_for(cs, ce, &sig).is_none() {
+                cand_spans.push(span_of(chars, cs, ce));
             }
-            cand_spans.push(span_of(chars, cs, ce));
         }
 
         // ---- 5b. 最小复核（P2.5）----
-        // 复核先行：收缩 + 强字/长度复核，丢弃垃圾候选（如单空格正则区），
-        // 避免其被误标为 Protected。
-        let survivor_pairs: Vec<(usize, usize)> = cand_spans
-            .iter()
-            .map(|s| (s.start as usize, s.end as usize))
-            .collect();
         let (kept, rejects) =
             review::review_spans(chars, &survivor_pairs, &region_mask, &regions, REJECTS_MAX);
 
-        // ---- 5c. 候选级保护 + 加固闸门（§2.3）----
+        // ---- 5c. 最终区间 Gate1 + 加固闸门（F1：求值区间即输出区间）----
         let mut final_spans: Vec<Span> = Vec::with_capacity(kept.len());
+        let mut gate_eval_spans: Vec<Span> = Vec::with_capacity(kept.len());
         let mut tier_c_count: u32 = 0;
         for r in &kept {
-            let has_brand = chars[r.ns..r.ne]
-                .iter()
-                .any(|s| s.cls.contains(Class::BRAND));
-            if let Some(reason) = gate1::check_candidate(chars, r.ns, r.ne, has_brand) {
+            let (gs, ge) = (r.ns, r.ne);
+            let sig = review::analyze_span(chars, gs, ge);
+            assert_eq!(
+                sig.cjk_homo as usize,
+                gate1::cjk_homophone_count(chars, gs, ge),
+                "Gate1 与 gate 必须使用同一 CJK-only homo 谓词"
+            );
+            if let Some(reason) = veto_for(gs, ge, &sig) {
                 protected.push(ProtectHit {
-                    start: r.ns as u32,
-                    end: r.ne as u32,
+                    start: gs as u32,
+                    end: ge as u32,
                     reason,
                 });
                 continue;
             }
-            let (tier, _sig) = review::gate(chars, r.ns, r.ne, &self.whitelist);
-            if tier == Tier::B {
-                final_spans.push(span_of(chars, r.ns, r.ne));
+            if let Some(reason) = gate1::check_candidate(chars, gs, ge, sig.brand) {
+                protected.push(ProtectHit {
+                    start: gs as u32,
+                    end: ge as u32,
+                    reason,
+                });
+                continue;
+            }
+            let original = span_of(chars, r.os, r.oe);
+            if !cand_spans
+                .iter()
+                .any(|s| s.start == original.start && s.end == original.end)
+            {
+                // 收缩前保护在最终区间被撤销时，补回该诊断候选。
+                cand_spans.push(original);
+            }
+            let tier = review::tier_for(&sig, &self.whitelist);
+            if matches!(tier, Tier::A | Tier::B) {
+                let (fs, fe) = (r.ns, r.ne);
+                assert_eq!((gs, ge), (fs, fe), "final span 必须等于 gate 求值区间");
+                gate_eval_spans.push(span_of(chars, gs, ge));
+                final_spans.push(span_of(chars, fs, fe));
             } else {
-                // 非 B（Tier::C）：降为人工队列，不计入 final_spans。
+                // Tier::C：降为人工队列，不计入 final_spans。
                 tier_c_count += 1;
             }
         }
@@ -261,6 +281,7 @@ impl ScoreEngine {
             raw_candidates: raw_candidate_spans,
             candidates: cand_spans,
             final_spans,
+            gate_eval_spans,
             tier_c_count,
             protected: merge_protected(protected),
             rejects,
@@ -367,7 +388,7 @@ mod tests {
             text,
             chars,
             byte_base: 0,
-            sig: Class::NONE,
+            sig: crate::corpus::shadow::Class::NONE,
         }
     }
 
@@ -399,5 +420,74 @@ mod tests {
         let ctx = line_ctx(text, &sh.chars);
         let out = eng.score_line(&ctx);
         assert!(out.candidates.is_empty(), "版本行不应有未保护候选");
+    }
+
+    #[test]
+    fn f1_gate_evaluates_exact_final_span() {
+        let cases = [
+            (
+                "dense:7493",
+                "  “所以。”远沧灵这会儿也扒开了音溟月的手,有些哀怨地看了她一眼后,生怕音溟月又把自己的嘴捂yi〇⑴qi⑷吾氿泗韭扒上,赶紧问道,“这五彩虹泪是什么啊,是什么珍贵的天材地宝吗?”",
+                46,
+                59,
+                true,
+            ),
+            (
+                "dense:48282",
+                "  可想⑥〇⑵II删咝坝罢(四)君羊而知.",
+                4,
+                15,
+                true,
+            ),
+            (
+                "tech:86314/fp0066",
+                "　　...V..I..I...I..林...I...\"...X.溜...'...崎....吴时间的分Q割U线N~..........................",
+                4,
+                33,
+                false,
+            ),
+        ];
+        for (name, text, s, e, expect_final) in cases {
+            let sh = Shadow::build(text, &tables());
+            let eng = ScoreEngine::default();
+            let out = eng.score_line(&line_ctx(text, &sh.chars));
+            // 裁决首列举的是不含左邻「捂」的证据子串；final 仍按实际边界审计。
+            let (ds, de) = if name == "dense:7493" {
+                (47, 59)
+            } else {
+                (s, e)
+            };
+            let sig = review::analyze_span(&sh.chars, ds, de);
+            let tier = review::tier_for(&sig, &eng.whitelist);
+            println!(
+                "{name} evidence=[{ds},{de}) homo={} digit_len={} exotic={} brand={} eff_len={} strong_ratio={:.3} tier={tier:?} final={:?}",
+                sig.cjk_homo,
+                sig.digit_len,
+                sig.exotic,
+                sig.brand,
+                sig.eff_len,
+                sig.strong_ratio,
+                out.final_spans
+                    .iter()
+                    .map(|span| (span.start, span.end))
+                    .collect::<Vec<_>>()
+            );
+            if name.starts_with("dense") {
+                assert_eq!(sig.cjk_homo, 5, "{name} 的 CJK-only homo 应为 5");
+            } else {
+                assert_eq!(sig.cjk_homo, 1);
+                assert!(!sig.brand, "孤立林不得提供品牌锚点");
+            }
+            assert_eq!(
+                out.final_spans
+                    .iter()
+                    .any(|span| span.start == s as u32 && span.end == e as u32),
+                expect_final
+            );
+            assert_eq!(out.final_spans.len(), out.gate_eval_spans.len());
+            for (final_span, gate_span) in out.final_spans.iter().zip(&out.gate_eval_spans) {
+                assert_eq!(final_span, gate_span, "{name}: gs/ge 必须等于 fs/fe");
+            }
+        }
     }
 }

@@ -63,12 +63,19 @@ pub struct Gate1Result {
     pub protected: Vec<ProtectHit>,
 }
 
-/// 某区间内 CORE/SUPP 汉字个数（CJK 同音字计数）。
+/// 字符是否为 U+4E00..=U+9FFF 内的 CORE/SUPP 汉字。
+#[inline]
+pub fn is_cjk_homophone(sch: &Sch) -> bool {
+    (0x4E00..=0x9FFF).contains(&(sch.orig as u32))
+        && (sch.cls.contains(Class::CORE) || sch.cls.contains(Class::SUPP))
+}
+
+/// 某区间内 CORE/SUPP 汉字个数（编码数字、罗马字形、符号均不计）。
 #[inline]
 pub fn cjk_homophone_count(chars: &[Sch], start: usize, end: usize) -> usize {
     chars[start..end]
         .iter()
-        .filter(|sch| sch.cls.contains(Class::CORE) || sch.cls.contains(Class::SUPP))
+        .filter(|sch| is_cjk_homophone(sch))
         .count()
 }
 
@@ -258,8 +265,7 @@ pub fn scan_span_protects(chars: &[Sch]) -> Vec<ProtectHit> {
 fn build_homo_prefix(chars: &[Sch]) -> Vec<u32> {
     let mut p = vec![0u32; chars.len() + 1];
     for i in 0..chars.len() {
-        let cls = chars[i].cls;
-        p[i + 1] = p[i] + u32::from(cls.contains(Class::CORE) || cls.contains(Class::SUPP));
+        p[i + 1] = p[i] + u32::from(is_cjk_homophone(&chars[i]));
     }
     p
 }
@@ -1014,6 +1020,20 @@ mod tests {
         let sh = Shadow::build("(◕‿◕)★", &tables());
         let count = cjk_homophone_count(&sh.chars, 0, sh.chars.len());
         assert_eq!(count, 0, "颜文字行 CJK 同音字应为 0");
+    }
+
+    #[test]
+    fn cjk_homophone_count_excludes_non_han_and_lin() {
+        let sh = Shadow::build("林⊙⑵ⅩⅢαβ〇吾", &tables());
+        assert!(!sh.chars[0].cls.contains(Class::CORE), "林不得进入 CORE");
+        assert!(!sh.chars[0].cls.contains(Class::SUPP), "林不得进入 SUPP");
+        assert_eq!(cjk_homophone_count(&sh.chars, 0, 1), 0, "林不是同音字");
+        assert_eq!(
+            cjk_homophone_count(&sh.chars, 1, sh.chars.len() - 1),
+            0,
+            "⊙/⑵/Ⅹ/Ⅲ/α/β/〇 均不得计入 CJK homo"
+        );
+        assert_eq!(cjk_homophone_count(&sh.chars, 0, sh.chars.len()), 1);
     }
 
     #[test]

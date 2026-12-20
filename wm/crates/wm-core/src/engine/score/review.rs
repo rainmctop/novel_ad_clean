@@ -4,8 +4,9 @@
 //! 两规则，外加 `find_ad_spans` 的「后处理 1」强字复核。
 //! **不做** P1L/P1R/P2/P3/P4 词组切割、边界扩展、尾吸收 —— 那些属 P3。
 //!
-//! 复核通过后再过 §2.3 加固闸门：满足 A（白名单群号）或 B（digit_len≥5 且 exotic≥2 且
-//! (brand_anchor 或 cjk_homophone≥3)）方进 `final_spans`；否则降为 [`Tier::C`] 人工队列。
+//! 复核通过后再过 §2.3 加固闸门：满足 A（白名单群号）、B（digit_len≥5 且 exotic≥2 且
+//! (brand_anchor 或 cjk_homophone≥3)）或 C（homo≥4、eff_len≥8、strong_ratio≥0.5）
+//! 方进 `final_spans`；否则降为 [`Tier::C`] 人工队列。
 //!
 //! 目标（硬指标）：干净书 `final_spans` = 0。
 
@@ -14,9 +15,6 @@ use std::collections::HashSet;
 use crate::corpus::shadow::{Class, Sch};
 use crate::engine::score::contrib::{
     is_cjk_text_punct, is_foreign_alpha, is_normal_cjk, is_strong,
-};
-use crate::engine::score::families::{
-    LIAO_CHARS, LING_CHARS, MENG_CHARS, QUN_CHARS, YI_CHARS, YUE_CHAR, YUE_CHARS,
 };
 use crate::report::Tier;
 use crate::trace::{Reject, RejectReason};
@@ -47,6 +45,12 @@ pub struct SpanSignals {
     pub brand: bool,
     /// 解码得到的数字串（用于白名单比对）。
     pub digits: String,
+    /// 连续空白折叠为 1 后的有效长度。
+    pub eff_len: u32,
+    /// 区间内强字符数（含 SUPP）。
+    pub strong_count: u32,
+    /// `strong_count / eff_len`。
+    pub strong_ratio: f32,
 }
 
 // ================ A/B 收缩 ================
@@ -176,20 +180,12 @@ pub fn review_spans(
 
 // ================ 闸门分析 ================
 
-/// 是否品牌锚点字符（Brand/Lingmeng/Qunliao 族，或 `Class::BRAND`）。
+/// 是否品牌主锚点字符。
+///
+/// 灵梦/群聊字集的孤立常见字（尤其 `林`）不构成品牌证据；ASCII 品牌词在 token 分支标记。
 #[inline]
 fn is_brand_anchor(sch: &Sch) -> bool {
-    if sch.cls.contains(Class::BRAND) {
-        return true;
-    }
-    let c = sch.orig;
-    c == YUE_CHAR
-        || YUE_CHARS.contains(&c)
-        || YI_CHARS.contains(&c)
-        || LING_CHARS.contains(&c)
-        || MENG_CHARS.contains(&c)
-        || QUN_CHARS.contains(&c)
-        || LIAO_CHARS.contains(&c)
+    sch.cls.contains(Class::BRAND)
 }
 
 /// 拼音 token（值，`None` 表示非数字型拼音如 qun/yue/liao）。
@@ -248,6 +244,19 @@ fn match_lit(chars: &[Sch], i: usize, lit: &str) -> Option<usize> {
 /// 分析区间 [s, e) 的闸门信号。
 pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
     let mut sig = SpanSignals::default();
+    let mut prev_ws = false;
+    for sch in &chars[s..e] {
+        let ws = sch.orig.is_whitespace();
+        if !ws || !prev_ws {
+            sig.eff_len += 1;
+        }
+        prev_ws = ws;
+        if is_strong(sch) {
+            sig.strong_count += 1;
+        }
+    }
+    sig.strong_ratio = sig.strong_count as f32 / sig.eff_len.max(1) as f32;
+
     let mut dig = String::new();
     let mut i = s;
     while i < e {
@@ -286,6 +295,9 @@ pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
                     if boundary_ok(chars, i, end) && end <= e {
                         sig.digit_len += 1;
                         sig.exotic += 1; // 拼音字形
+                        if matches!(py, "qun" | "yue" | "liao") {
+                            sig.brand = true;
+                        }
                         if let Some(v) = val {
                             dig.push((b'0' + v) as char);
                         }
@@ -349,6 +361,7 @@ fn cls_nonscii_signal(sch: &Sch) -> bool {
 ///
 /// - A 分支：数字流命中白名单群号（Exact / Subseq 诱饵≤3 / Repair 汉明≤1）。
 /// - B 分支：`digit_len≥5` 且 `exotic≥2` 且 (`brand` 或 `cjk_homo≥3`)。
+/// - C 分支：`homo≥4`、`eff_len≥8`、`strong_ratio≥0.5`；保护检查由调用方先行完成。
 pub fn gate(
     chars: &[Sch],
     ns: usize,
@@ -356,13 +369,21 @@ pub fn gate(
     whitelist: &HashSet<String>,
 ) -> (Tier, SpanSignals) {
     let sig = analyze_span(chars, ns, ne);
+    (tier_for(&sig, whitelist), sig)
+}
+
+/// 对已就最终区间计算的信号执行 A/B/C 三分支。
+pub fn tier_for(sig: &SpanSignals, whitelist: &HashSet<String>) -> Tier {
     if whitelist.iter().any(|w| whitelist_match(&sig.digits, w)) {
-        return (Tier::B, sig);
+        return Tier::A;
     }
     if sig.digit_len >= 5 && sig.exotic >= 2 && (sig.brand || sig.cjk_homo >= 3) {
-        return (Tier::B, sig);
+        return Tier::B;
     }
-    (Tier::C, sig)
+    if sig.cjk_homo >= 4 && sig.eff_len >= 8 && sig.strong_ratio >= 0.5 {
+        return Tier::B;
+    }
+    Tier::C
 }
 
 /// 数字流 vs 白名单群号：Exact / Subseq（诱饵 ≤3）/ Repair（等长汉明 ≤1）。
@@ -458,6 +479,25 @@ mod tests {
         assert_eq!(sig.exotic, 2, "exotic={}", sig.exotic);
         assert_eq!(sig.cjk_homo, 4);
         assert_eq!(t, Tier::B);
+    }
+
+    #[test]
+    fn gate_c_branch_accepts_dense_homophones_without_exotic() {
+        let chars = build("吴吾泗韭扒甲乙丙丁");
+        let (tier, sig) = gate(&chars, 0, chars.len(), &empty_wl());
+        assert_eq!(sig.cjk_homo, 5);
+        assert_eq!(sig.exotic, 0);
+        assert_eq!(sig.eff_len, 9);
+        assert!(sig.strong_ratio >= 0.5);
+        assert_eq!(tier, Tier::B);
+    }
+
+    #[test]
+    fn gate_a_branch_returns_tier_a() {
+        let chars = build("290538713");
+        let wl = HashSet::from(["290538713".to_string()]);
+        let (tier, _) = gate(&chars, 0, chars.len(), &wl);
+        assert_eq!(tier, Tier::A);
     }
 
     #[test]
