@@ -8,6 +8,10 @@
 //!  → 尾吸收（左右各≤8） → 按起点合并重叠`。
 //!
 //! `no_regrow`：收缩切掉的位置全集，扩展阶段禁止回拉（跨 span 共享）。
+//!
+//! **P6 S2 有意偏离** `ad_scan` 一处：`NO_EXPAND_PUNCT` 的前后瞻不再跨越
+//! 中文标点吸收**汉字**（`，一` / `。梦` 这类散文续写），仅放行非汉字
+//! （`9,8`、`v.8`）与 region 内字符。证据与收益见 `tools/p6_b2a_triage.md`。
 
 use std::collections::HashSet;
 
@@ -612,6 +616,11 @@ pub(crate) fn expand(
         if is_no_expand_punct(ch.orig) {
             if ns >= 2 && !is_cutoff(&l.chars[ns - 2]) {
                 let next = &l.chars[ns - 2];
+                // P6 S2：不跨越中文标点吸收汉字（散文逗号/句号），仅放行非汉字的
+                // 数字/字母/符号（`9,8`、`v.8` 这类连通写法）。region 内字符不受限。
+                if is_han(next) && !l.in_region(ns - 2) {
+                    break;
+                }
                 if l.in_region(ns - 2) || is_expandable(next) {
                     if is_dol(next) && !l.in_region(ns - 2) {
                         if ns >= 3 && is_dol(&l.chars[ns - 3]) {
@@ -663,6 +672,10 @@ pub(crate) fn expand(
         if is_no_expand_punct(ch.orig) {
             if ne + 1 < n && !is_cutoff(&l.chars[ne + 1]) {
                 let next = &l.chars[ne + 1];
+                // P6 S2：同左，跨中文标点不吸收汉字。
+                if is_han(next) && !l.in_region(ne + 1) {
+                    break;
+                }
                 if l.in_region(ne + 1) || is_expandable(next) {
                     if is_dol(next) && !l.in_region(ne + 1) {
                         if ne + 2 < n && is_dol(&l.chars[ne + 2]) {
