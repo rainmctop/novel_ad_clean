@@ -310,6 +310,9 @@ fn is_banner_anchor(c: char) -> bool {
 /// 分隔符语义照抄 ad_scan `YUE_SEP = [^a-zA-Z\u4e00-\u9fff]{0,4}`：
 /// 中间**不得出现 CJK 或 ASCII 字母**，且长度 ≤4。因此「心灵的梦想」「灵感与梦想」
 /// 里的 灵→梦 被 `的`/`与` 阻断，**不成对**；「月漪首发」空分隔成对。
+/// 品牌成对规则：`(左锚字判定, 右锚字判定)`。
+type AnchorPair = (fn(char) -> bool, fn(char) -> bool);
+
 fn strict_brand_pair(chars: &[Sch]) -> bool {
     if chars.is_empty() {
         return false;
@@ -319,10 +322,13 @@ fn strict_brand_pair(chars: &[Sch]) -> bool {
     const YI: &str = "漪";
     const LM: &str = "灵靈";
     let sep_ok = |c: char| !c.is_ascii_alphabetic() && !(0x4E00..=0x9FFF).contains(&(c as u32));
-    let pairs: [(&dyn Fn(char) -> bool, &dyn Fn(char) -> bool); 3] = [
-        (&|c| c == YUE_CHAR || YUE_CHARS.contains(&c), &|c| YI.contains(c)),
-        (&|c| LM.contains(c), &|c| MENG_CHARS.contains(&c)),
-        (&|c| QUN_CHARS.contains(&c), &|c| LIAO_CHARS.contains(&c)),
+    let pairs: [AnchorPair; 3] = [
+        (
+            |c| c == YUE_CHAR || YUE_CHARS.contains(&c),
+            |c| YI.contains(c),
+        ),
+        (|c| LM.contains(c), |c| MENG_CHARS.contains(&c)),
+        (|c| QUN_CHARS.contains(&c), |c| LIAO_CHARS.contains(&c)),
     ];
     for (left, right) in pairs {
         for (i, s) in chars.iter().enumerate() {

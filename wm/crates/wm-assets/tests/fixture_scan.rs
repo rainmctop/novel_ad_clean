@@ -113,7 +113,8 @@ fn p60_gate_d_clean_book_zero_final() {
 }
 
 #[test]
-fn wm_anchor_positive() {    // 品牌裸锚点片段：应被识别为候选（Tier::C 人工队列）。
+fn wm_anchor_positive() {
+    // 品牌裸锚点片段：应被识别为候选（Tier::C 人工队列）。
     // 注意：裸锚点无数字流，§2.3 加固闸门按设计将其挡在 final_spans 外。
     let r = scan(&fixture("wm_anchor.txt"));
     assert!(r.candidates > 0, "水印裸锚点片段应产出候选");
@@ -539,8 +540,7 @@ fn golden_wm_confirmed_recall() {
         };
         let id = json_str(raw, "id").unwrap_or_default();
         // P6.0 S2：60 条 `engine_verified` 只进 identity，不进 boundary_precision 分母。
-        let engine_verified =
-            json_str(raw, "span_source").as_deref() == Some("engine_verified");
+        let engine_verified = json_str(raw, "span_source").as_deref() == Some("engine_verified");
         total += 1;
         let shadow = wm_core::corpus::shadow::Shadow::build(&line_text, &tables);
         let out = engine.score_line(&LineCtx {
@@ -594,7 +594,10 @@ fn golden_wm_confirmed_recall() {
     for m in &misses {
         println!("  miss {m}");
     }
-    assert_eq!(total, 90, "P6.0 起 confirmed 分母必须为 90（30 人工 + 60 新书）");
+    assert_eq!(
+        total, 90,
+        "P6.0 起 confirmed 分母必须为 90（30 人工 + 60 新书）"
+    );
     // P6.0 门禁：identity 口径不变，阈值 ≥95%。
     assert!(
         identity_hit * 100 >= total * 95,

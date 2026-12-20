@@ -15,8 +15,8 @@ use wm_core::config::Config;
 use wm_core::corpus::bmp::BmpTables;
 use wm_core::corpus::shadow::Class;
 use wm_core::corpus::Corpus;
-use wm_core::engine::score::{review, ScoreEngine, ScoreOut};
 use wm_core::engine::score::review::WlKind;
+use wm_core::engine::score::{review, ScoreEngine, ScoreOut};
 use wm_core::engine::{LineCtx, RegexFamily, RegexHit};
 
 struct Target {
@@ -141,8 +141,8 @@ fn char_cat(c: char, tables: &BmpTables) -> &'static str {
 #[ignore = "P6.0 S3 B2 三分"]
 fn b2_triage() {
     let assets = load_assets().expect("assets");
-    let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp)
-        .expect("tables");
+    let tables =
+        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
     let engine = ScoreEngine {
         whitelist: assets.whitelist.entries.clone(),
         phrases: assets.phrases.all(),
@@ -208,7 +208,8 @@ fn b2_triage() {
             if best_final >= 0.8 {
                 continue; // 已命中，不在 B2 范围
             }
-            let finals: Vec<(u32, u32)> = out.final_spans.iter().map(|f| (f.start, f.end)).collect();
+            let finals: Vec<(u32, u32)> =
+                out.final_spans.iter().map(|f| (f.start, f.end)).collect();
             if finals.is_empty() {
                 continue; // B1/B5，不在 B2
             }
