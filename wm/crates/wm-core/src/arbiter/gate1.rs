@@ -63,12 +63,19 @@ pub struct Gate1Result {
     pub protected: Vec<ProtectHit>,
 }
 
+/// 是否任务书口径的 CJK 同音字：U+4E00..9FFF ∩ (CORE∪SUPP)。
+#[inline]
+fn is_cjk_homophone(sch: &Sch) -> bool {
+    matches!(sch.orig, '\u{4e00}'..='\u{9fff}')
+        && (sch.cls.contains(Class::CORE) || sch.cls.contains(Class::SUPP))
+}
+
 /// 某区间内 CORE/SUPP 汉字个数（CJK 同音字计数）。
 #[inline]
 pub fn cjk_homophone_count(chars: &[Sch], start: usize, end: usize) -> usize {
     chars[start..end]
         .iter()
-        .filter(|sch| sch.cls.contains(Class::CORE) || sch.cls.contains(Class::SUPP))
+        .filter(|sch| is_cjk_homophone(sch))
         .count()
 }
 
@@ -258,8 +265,7 @@ pub fn scan_span_protects(chars: &[Sch]) -> Vec<ProtectHit> {
 fn build_homo_prefix(chars: &[Sch]) -> Vec<u32> {
     let mut p = vec![0u32; chars.len() + 1];
     for i in 0..chars.len() {
-        let cls = chars[i].cls;
-        p[i + 1] = p[i] + u32::from(cls.contains(Class::CORE) || cls.contains(Class::SUPP));
+        p[i + 1] = p[i] + u32::from(is_cjk_homophone(&chars[i]));
     }
     p
 }
@@ -1011,9 +1017,9 @@ mod tests {
 
     #[test]
     fn cjk_homophone_count_emoticon_zero() {
-        let sh = Shadow::build("(◕‿◕)★", &tables());
+        let sh = Shadow::build("(◕‿◕)★⊙∞°", &tables());
         let count = cjk_homophone_count(&sh.chars, 0, sh.chars.len());
-        assert_eq!(count, 0, "颜文字行 CJK 同音字应为 0");
+        assert_eq!(count, 0, "颜文字及非 CJK CORE 符号的同音字计数应为 0");
     }
 
     #[test]

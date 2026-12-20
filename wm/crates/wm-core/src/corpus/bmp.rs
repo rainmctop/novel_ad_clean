@@ -70,7 +70,7 @@ const HAN_VAR: &str = "壹贰叁肆伍陆柒捌玖貳參貮拾佰仟";
 /// 品牌锚点族（如「月费群」「月 漪」；`月` 为关键锚字）。
 const BRAND: &str = "月玥越阅悦鈅钥悅枂栎曱岄閲";
 /// 颜文字构件（非汉字；不含 CORE）。
-const EMOTICON: &str = "ωΩΣσδΔдДʘツシಠಥ◕◔°∀∇ᴗ･ᗜヘへლა";
+const EMOTICON: &str = "ωΩΣσδΔдДʘツシಠಥ◕◔°∀∇ᴗ･ᗜヘへლა~∞〈〉〔〕〇冥引悦虾";
 /// 零宽/隐形码点。
 const ZERO_WIDTH: &str = "\u{200b}\u{200c}\u{200d}\u{2060}\u{feff}";
 /// 中文标点（分隔符）。
@@ -182,10 +182,13 @@ impl BmpTables {
                 cls |= Class::SEP;
             }
 
-            // ---- 同音/数字表 ----
+            // ---- CORE / 同音数字表；CORE 与是否有数字值解耦 ----
+            if homo.core_only.contains(&c) {
+                cls |= Class::CORE;
+            }
             if let Some(&(v, st)) = homo.map.get(&c) {
+                cls |= Class::CORE;
                 if is_han(c) {
-                    cls |= Class::CORE;
                     if han_std.contains(&c) {
                         cls |= Class::HAN_STD;
                     } else if han_var.contains(&c) {
@@ -280,6 +283,18 @@ impl BmpTables {
                 }
             }
         }
+        for &c in &homo.core_only {
+            if (c as u32) > 0xFFFF {
+                supp.entry(c)
+                    .or_insert(SuppEntry {
+                        cls: Class::NONE,
+                        digit: None,
+                        fold: c,
+                    })
+                    .cls
+                    .insert(Class::CORE);
+            }
+        }
         for (&src, &tgt) in fold.map.iter() {
             if (src as u32) > 0xFFFF {
                 let e = supp.entry(src).or_insert(SuppEntry {
@@ -289,6 +304,35 @@ impl BmpTables {
                 });
                 e.cls |= Class::EXOTIC;
                 e.fold = tgt;
+            }
+        }
+        for (&c, &(v, st)) in &homo.map {
+            if (c as u32) <= 0xFFFF {
+                continue;
+            }
+            let e = supp.entry(c).or_insert(SuppEntry {
+                cls: Class::NONE,
+                digit: None,
+                fold: c,
+            });
+            e.cls.insert(Class::CORE);
+            if is_han(c) {
+                if han_std.contains(&c) {
+                    e.cls.insert(Class::HAN_STD);
+                } else if han_var.contains(&c) {
+                    e.cls.insert(Class::HAN_VAR);
+                } else {
+                    e.cls.insert(Class::HAN_COMMON);
+                }
+            } else {
+                e.cls.insert(Class::ENCODED);
+            }
+            if v <= 15 {
+                e.digit = Some(Dig {
+                    v,
+                    sys: sys_of(e.cls),
+                    st: st.min(3),
+                });
             }
         }
 
@@ -451,9 +495,10 @@ mod tests {
     }
 
     #[test]
-    fn cutoff_char() {
+    fn special_core_is_not_cutoff() {
         let t = tables();
-        assert!(t.cls('冥').contains(Class::CUTOFF), "冥 应为 CUTOFF");
+        assert!(t.cls('冥').contains(Class::CORE | Class::EMOTICON));
+        assert!(!t.cls('冥').contains(Class::CUTOFF));
     }
 
     /// H1：`CUTOFF_EXTRA` 的「了/也/说」必须在截断字表内（曾经 cutoff.txt 为空导致缺失）。
@@ -501,8 +546,8 @@ mod tests {
     fn fold_mappings() {
         let t = tables();
         assert_eq!(t.fold('і'), 'i');
-        // ӏ 在 _FOLD_GROUPS 中被 i 与 l 两组命中，后者覆盖 → l。
-        assert_eq!(t.fold('ӏ'), 'l');
+        // ӏ 在 _FOLD_GROUPS 中被 i 与 l 两组命中，按声明序取首个 → i。
+        assert_eq!(t.fold('ӏ'), 'i');
         assert_eq!(t.fold('ω'), 'ω');
     }
 
@@ -543,6 +588,10 @@ mod tests {
         let fp = "?!Σ(  !(;OдO)  д  (` へ ×3  !!×2  (⊙.⊙)ა";
         for c in fp.chars() {
             if c.is_whitespace() {
+                continue;
+            }
+            if c == '⊙' {
+                assert!(t.cls(c).contains(Class::CORE | Class::ENCODED));
                 continue;
             }
             assert!(

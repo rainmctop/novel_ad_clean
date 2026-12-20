@@ -41,10 +41,11 @@ pub fn load_assets() -> wm_core::Result<Assets> {
     let fold = FoldTable::parse_tsv(str_of(FOLD)?)?;
     let whitelist = WhiteList::parse_txt(str_of(WHITELIST)?);
     let supp = SuppSet::parse_tsv(str_of(SUPP)?)?;
+    let phrases = wm_core::assets::PhraseTable::parse_toml(str_of(PHRASES)?)?;
     Ok(Assets {
         fingerprint: Fingerprint::default(),
         cutoff,
-        phrases: Default::default(),
+        phrases,
         homo,
         fold,
         whitelist,

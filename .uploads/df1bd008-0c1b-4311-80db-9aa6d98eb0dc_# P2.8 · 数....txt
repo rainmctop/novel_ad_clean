@@ -1,0 +1,352 @@
+# P2.8 · 数据资产对齐 + fixture 同源重建（无历史上下文，全文自包含）
+
+## 0. 角色与铁律
+
+你是本项目 Rust 实现工程师。**本轮只做数据与口径，禁止任何算法调优。**
+
+1. 禁止无终端实录的结论。所有数字必须来自真实命令输出。
+2. 硬门禁破线立即回退：`clean final_spans > 0` 时回退当前改动并上报差异行。
+3. 禁止放宽阈值/闸门/保护来凑指标。
+4. 禁止删除或改写 FP 样本来"消除失败"——必须先证明它是错标。
+5. 算法权威 = 仓库内 `ad_scan.py`，逐行对照，不凭记忆。
+6. 每个子任务先出证据，再改代码。
+
+---
+
+## 1. 环境核查（第一步，必做）
+
+```bash
+git rev-parse --show-toplevel && git log --oneline -5 && git status --short
+cargo --version && rustc --version
+ls -la .github/workflows/
+wc -l crates/wm-assets/data/*.txt crates/wm-assets/data/*.tsv 2>/dev/null
+./target/release/wm scan corpus/clean_qixueji.txt --json /tmp/base_clean.json
+./target/release/wm scan corpus/dense_xianjian.txt --json /tmp/base_dense.json
+./target/release/wm scan corpus/tech_fanpai.txt  --json /tmp/base_tech.json
+```
+
+记录三本书的 `raw_candidates / final_spans / Protected / rejects / 耗时`，作为本轮基线。
+
+**上一轮实测（须自行复现覆盖）**：clean final=0 candidates=299；dense final=918 candidates=1027；tech final=940 candidates=1257。资产：homo 213 / fold 57 / supp 87 / **cutoff 42** / whitelist 29 / phrases 215。
+
+---
+
+## 2. S1 · 资产审计与修复（P0，最高优先）
+
+### 2.1 建立 Python 参考值（唯一权威）
+
+写 `tools/asset_expected.py`，**直接 import 仓库内 `ad_scan.py`**，导出期望集合并落盘 `tools/asset_expected.json`：
+
+```python
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("adref", "ad_scan.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+exp = {
+  "CORE": "".join(sorted(m.CORE)),
+  "SUPP": "".join(sorted(m.SUPP)),
+  "CUTOFF_SET": "".join(sorted(m.CUTOFF_SET)),
+  "SPECIAL_SYMBOLS": "".join(sorted(set(m.SPECIAL_SYMBOLS))),
+  "EDGE_PUNCT": "".join(sorted(m.EDGE_PUNCT)),
+  "CJK_TEXT_PUNCT": "".join(sorted(m.CJK_TEXT_PUNCT)),
+  "NO_EXPAND_PUNCT": "".join(sorted(m.NO_EXPAND_PUNCT)),
+  "EXPAND_PUNCT": "".join(sorted(m.EXPAND_PUNCT)),
+  "PLAIN_NUMERALS": "".join(sorted(m.PLAIN_NUMERALS)),
+  "ZERO_WIDTH": "".join(sorted(m.ZERO_WIDTH)),
+  "GRAMMAR_RIGHT_CUT": "".join(sorted(m.GRAMMAR_RIGHT_CUT)),
+  "SENTENCE_INITIAL_CUT": "".join(sorted(m.SENTENCE_INITIAL_CUT)),
+  "EDGE_BIGRAM_MANUAL": sorted(m.EDGE_BIGRAM_MANUAL),
+  "FOLD": {k: v for k, v in m._FOLD_GROUPS.items()},
+  "DIGIT_HOMO": m.DIGIT_HOMO,
+  "EXTRA_WORDS": m.EXTRA_WORDS,
+}
+json.dump(exp, open("tools/asset_expected.json","w"), ensure_ascii=False, indent=1)
+print({k: len(v) for k, v in exp.items()})
+```
+
+⚠ **`ad_scan.py` 的 CONFIG 键带尾随空格**（`"SCORE_REGEX_MAX "`），解包后全局名可能异常。若 import 报错或 `m.CORE` 为空，先打印 `[repr(k) for k in m.CONFIG]` 确认，再在参考脚本里按 `k.strip()` 修正读取——**不要修改 ad_scan.py 本体**。
+
+⚠ `CUTOFF_SET` 依赖 `homophone.non_pinyin_chars(AD_PINYINS, pool=COMMON_3500)`。若 `homophone`/`wordfreq` 不可用，`ad_scan.py` 会静默降级到 `CUTOFF_CHARS` 手写表。**必须验证走的是主路径**：断言 `len(m.CUTOFF_SET) > 3000`。若不满足，直接从 `cutoff_cache.json` 取：
+
+```python
+d = json.load(open("cutoff_cache.json"))
+key = next(k for k in d if k.strip() == "chars")   # 键可能带空格，必须 strip
+base = set(d[key])
+assert len(base) == 3290, len(base)
+cutoff = (base | set(m.CUTOFF_EXTRA)) - m.CORE - m.SUPP
+```
+
+### 2.2 逐项 parity 断言（写成 Rust 集成测试 `tests/asset_parity.rs`）
+
+对每个集合，比对 Rust 加载结果与 `asset_expected.json`：
+- 输出 `expected_len / actual_len / missing_chars / extra_chars`
+- **任一集合不一致 → 测试失败并打印差异字符（含码点）**
+
+已知必修项：
+| 资产 | 实测 | 期望 | 动作 |
+|---|---|---|---|
+| `cutoff.txt` | **42** | **≈3300** | 从 `cutoff_cache.json` 的 `chars`（键 strip）取 3290，∪ `CUTOFF_EXTRA`，− CORE − SUPP，重写 |
+| `homo.tsv` / CORE | 213 | 280–300 | 核实是否漏并 `SPECIAL_SYMBOLS`；按 `DIGIT_HOMO ∪ EXTRA_WORDS ∪ SPECIAL_SYMBOLS` 重建 |
+| `supp.tsv` | 87 | 87 | 核对字符逐一相同（数量对不代表内容对） |
+| `fold.tsv` | 57 | 57 | 同上；多目标字按 `_FOLD_GROUPS` 声明序取首个（y,b,a,v,j,i,l,u,r,n,e,q,s,x,w） |
+| `phrases` | 215 | ≥215 | 确认 `EDGE_BIGRAM_MANUAL` 全量并入 |
+
+### 2.3 关键：`CUTOFF_EXTRA` 必须并入
+
+```
+CUTOFF_EXTRA = 了亡小听黛它难说母言支枝汁肢怠块艾听卷箩冽洌珞也吃
+```
+`了`(liao) / `说`(yue) / `也`(yi) 等读音落在 `AD_PINYINS` 内，**不在 3290 里**，靠 EXTRA 补。
+断言：`cutoff.contains('了') && cutoff.contains('说') && cutoff.contains('也') && cutoff.contains('难')`。
+
+### 2.4 `SPECIAL_SYMBOLS` 的双标志要求
+
+`SPECIAL_SYMBOLS` 属 CORE（照抄 ad_scan），但其中 `° ~ ∞ 〈〉 〔〕 〇 冥 引 悦 虾` 等**同时打 EMOTICON 标志**，且 `exotic_signal` 统计时排除 EMOTICON。
+断言：`cls('°')` 含 CORE|EMOTICON；`cls('⊙')` 含 CORE|ENCODED 但 **不算 EMOTICON**。
+
+### 2.5 S1 回归（必做）
+
+修完后重扫三本书，输出**逐书 diff 表**：
+```
+book | final_spans before→after | candidates before→after | 新增span样本5条 | 消失span样本5条
+```
+- **clean final_spans 必须仍为 0**
+- dense/tech 召回**不得低于**当前值（dense 长片段 ≥90.29%）
+- 若召回下降：输出下降样本 10 条 + 归因（哪个截断字导致枚举提前 break），**等待裁决，不得自行调整**
+
+---
+
+## 3. S2 · `fp0041` 裁决（P0）
+
+### 3.1 事实认定（已由人工核对，作为前提）
+
+`fp0041` span `[1,13)`，文本 `尹笼伊器丝{$_韭死久扒`，来源 tech 第 7542 行。
+逐字对照 `ad_scan.py`：**尹(SUPP) 笼(CORE-0) 伊(SUPP) 器(CORE-7) 丝(CORE-4) 韭(CORE-9) 死(CORE-4) 久(CORE-9) 扒(CORE-8)** → `cjk_homophone_count = 9`。
+
+**结论：这是真水印，不是 FP。** 上一轮"该区间 homo==0"的判定是错的。
+
+### 3.2 必须查明错因（二选一，出证据）
+
+写 `tools/diag_fp0041.rs`（或集成测试），打印：
+1. 该 span 内每字符的 `orig / cls_bits / is_core / is_supp / digit / homo_contribution`
+2. 引擎计算的 `cjk_homophone_count(span)`
+3. fixture 生成器当时计算的 homo 值（若可从生成日志/中间产物取得）
+
+分支判定：
+- **若引擎算出 9，生成器算出 0** → 生成器与引擎**不同源**，走 S3 重建全部 fixture
+- **若引擎也算出 0** → CORE/SUPP 查表有 bug（S1 修完后应已解决），重跑确认
+
+### 3.3 处置
+
+- 确认为真水印后，**从 `golden_fp.jsonl` 移除 fp0041，追加到 `golden_wm.jsonl`**
+- 在 `tools/fixture_corrections.md` 记录：原 id、原文本、homo 逐字证据、移动理由、时间
+- **禁止**为了让它变 0 而放宽保护或改闸门
+
+---
+
+## 4. S3 · fixture 同源重建（P0）
+
+### 4.1 铁律：生成器必须复用引擎分类
+
+`golden_wm.jsonl` / `golden_fp.jsonl` 的筛选**必须用 Rust 集成测试实现**，直接调用 `wm-core` 的 `BmpTables::cls` / `cjk_homophone_count` / Gate1 判定。
+**禁止**用 Python 独立实现一套 homo/CORE 判定——这是 fp0041 错标的最可能根因。
+
+若现有生成器是 Python，改写为 `crates/wm-testkit/tests/gen_fixtures.rs`（`#[ignore]`，手动跑），产出 jsonl。
+
+### 4.2 `golden_wm.jsonl` 筛选条件（全部满足）
+
+1. `eff_len ≥ 8`
+2. `cjk_homophone_count ≥ 4`（只数 U+4E00..9FFF ∩ (CORE∪SUPP) 的**汉字**；`⊙⑵Ⅹαβ` 等符号/编码数字**不计**）
+3. 含 ≥1 个编码数字/罗马字形/非 ASCII 异体字母 **或** 数字流命中白名单
+4. 不命中任何 Gate1 FP 模式
+5. 首尾字符 ∉ `CUTOFF_SET`
+
+字段：`{id, line_text, span:[s,e], source_book, source_line, homo, digit_len, exotic, reason_raw}`
+
+### 4.3 `golden_fp.jsonl` 筛选条件（分层，**不设长度下限**）
+
+⚠ 上一轮 45 条太少，且用了 `eff_len≥8` 与 `reason==残留清扫` 双重错误约束。修正：
+
+- **取消 reason 约束**：全 report 抽取（`V1.0.02`×30 在"无锚点+强混编"，`10x10x10` 在"混编密度扫描"）
+- **取消长度下限**：`X / ⊙ / ⑻ / × / の / XP` 等单双字符是最关键 FP
+- **分三层**：
+
+| 层 | homo | 例 | 拒绝机制 |
+|---|---|---|---|
+| N1 | 0 | `V1.0.02` `23℃` `X月X` `の` `→_→` `⊙▽⊙` `cos2a…` `EXP` `Dr.X` `360px` `partⅡ` | gate B/C 双拒 |
+| N2 | 1–3 | `α或是β`(是=1) `魔力流动`(流=1) `当务之急`(务=1) `刺破猎物皮肤`(物=1) `闪过一抹明悟` | gate C 的 homo≥4 拒 |
+| N3 | ≥4 | `他一流二流三流地数着` `还是一点成长` `那些人的视线` | 复核/词组/流畅度拒 |
+
+- **数量门禁改为模式覆盖**：每模式 ≥3 条，约 25 模式 → 自然 ≥75。不足者人工构造，标 `source=synthetic`
+- 字段增加：`layer / pattern / reject_by / source(report|synthetic)`
+
+必须覆盖的模式清单：
+```
+version: V1.0.32 V1.0.02 V1.0.01 V1.314 V3.012 ver.2.333 Ver2.02.32
+ascii_word: user10086 X154154154 EXP MAX proMax ProMax Dr.X getdaze√ RFArix
+formula: cos2acos2a-sin2a2cos2a-11-2sin2a
+unit: 23℃ 16℃ 43℃ 500ml 360px 224μg/m3 12.5%
+date: X月X XX年5月28 XX科研XX X年X月 X1 X2 X3 X4 X10 X12 X20 XN XO XV XP xp
+item_count: ×3 !!×2 10x10x10
+emoticon: Σ(°△°|||) !(;OдO) (இ д இ) (` へ ´) (⊙.⊙)ა ⊙?⊙ ⊙▽⊙ ⊙﹏⊙ X﹏X
+          →_→ ≧▽≦ ψ(｀′)ψ Ｏ(≧▽≦)Ｏ ヽ(≧Д≧)ノ (˃ ⌑ ˂ഃ ) Ciallo(∠・ω<)⌒☆
+          ~☆ ♡ ( ˘ω˘ ) ・`ω´・) (›´ω`‹ ) -ω-)zzz ヾ(@^▽^@)ノ (′⊙ω⊙`)
+          (((φ(◎ロ◎;)φ))) ε==(づ′▽`)づ ✧(≖ ◡ ≖✿) ⸜₍๑•⌔•๑₎⸝ ┌П┐ ヘ(>_<ヘ)
+japanese: スサノオ 時雨しずく かり升る 灯る 祭囃子の合図 兄长の威严 希望の花 光与暗の殇
+roman_label: partⅡ Ⅰ⑹ 探路者Ⅲ型 房车Ⅳ型 药剂α 药剂β α或是β α和β 心轮Ⅱ
+author_id: XXX702 4X19 XY7852 X87 YX XPD wsxrfvyni coco31 Nxunge xiaotou2
+url: <img src="https://rss.sfacg.com/...jpg">
+prose: 魔力流动 还是一点成长 当务之急 那些人的视线 刺破猎物皮肤
+       尤拉莉亚赶紧转移话题 排斥任何植物的味道 闪过一抹明悟
+       他一流二流三流地数着 第一百七十六章 大结局
+```
+
+### 4.4 交叉污染检查（必做）
+
+断言 `golden_wm ∩ golden_fp = ∅`（按 `(source_book, source_line, span)` 三元组）。
+若有交集 → 输出全部并**暂停等待裁决**，不得自行取舍。
+
+---
+
+## 5. S4 · 召回口径分书 + 桶分解
+
+### 5.1 分书报告（当前混在一起，无法定位）
+
+```
+book  | golden_wm条数 | 召回条数 | 召回率 | dense长片段口径召回
+dense |     787       |    ?     |   ?    | 809/896 = 90.29%
+tech  |     574       |    ?     |   ?    | —
+合计  |    1361       |   1205   | 88.54% | —
+```
+
+**tech 召回从未单独报告过**，这是 88.54% 无法归因的直接原因。
+
+### 5.2 未召回 156 条四桶分解
+
+对每条未召回（IoU<0.8）分类，输出计数 + 每桶 10 条样本：
+
+| 桶 | 判据 | 归属 |
+|---|---|---|
+| B1 | 无任何 raw candidate 与目标 span 相交 | 枚举/数据 |
+| B2a | candidate ⊃ 目标 span（过吞） | annotate 收缩 |
+| B2b | candidate ⊂ 目标 span 或多段拼合（过窄/分裂） | annotate 扩展 |
+| B2c | 相交但互不包含 | 边界 |
+| **B5** | **candidate 存在且 IoU≥0.8，但被 Gate1 保护或 gate 判 Tier::C** | **Gate/闸门** |
+
+⚠ 上一轮 20 条抽样中 13 条 raw 已等于 report → **B5 很可能是主桶**。判定顺序：B5 → B1 → B2a/b/c。
+
+对 B5 每条额外输出：`gate1_reason / tier / homo / digit_len / exotic / strong_ratio / brand_anchor`，定位是哪个条件卡住。
+
+**只诊断，不改闸门。** 输出后等待裁决。
+
+---
+
+## 6. S5 · 抽检可确认化 + CI 双轨
+
+### 6.1 抽检文件改造
+
+`tools/golden_sample_review.txt` 当前"尚未人工确认"，导致 WM 门禁一直 ignored。改为**可一眼判读**格式，30 条分层抽样（dense 15 / tech 15，覆盖不同 homo 与 digit_len 区间）：
+
+```
+[WM-007] dense L12345  homo=6 digit_len=9 exotic=3
+  原文: …前文20字【目标span】后文20字…
+  目标: 儛①器紦爸⊙⑺留易
+  判定: □真水印  □误标  理由:______
+```
+
+同时输出 `tools/golden_sample_review.md`（表格版，便于批量勾选）。
+
+### 6.2 CI 双轨（解除 ignored 死锁）
+
+- `golden_fp` 全量 → **blocking**（必须全 0）
+- `golden_wm` 拆两份：
+  - `golden_wm_confirmed.jsonl`（人工确认后移入）→ **blocking**，召回 ≥95%
+  - `golden_wm_pending.jsonl`（未确认）→ **report-only**，打印召回率但不阻断
+- 初始 confirmed 为空 → blocking 测试 vacuous pass，但**必须打印 `confirmed=0, pending=N` 警示**，避免"假全绿"
+- 我确认 30 条后，把它们移入 confirmed 并启用真实门禁
+
+---
+
+## 7. S6 · 性能稳定化
+
+### 7.1 测量口径修正
+
+`min-of-3` 改为 **median-of-5**，release，真实书籍。首轮波动（dense 355ms / tech 317ms）说明有冷热/分配抖动，min 值掩盖了它。
+
+输出每本书 5 次原始值 + median + max。
+
+### 7.2 目标留余量
+
+tech 当前 298.33ms / 300ms 仅余 1.67ms，不可接受。**目标 median ≤270ms**。
+
+零语义变更优化（每项后验证三本书 span 逐字节相同）：
+1. 消除 per-line `Vec<char>` / `String` 分配，annotate/score 直接吃 `&[Sch]`
+2. `no_regrow` / `dead_regions` 用 `Vec<bool>` 或位图，替代 HashSet
+3. PHRASES 查询用定长滚动哈希（词长≤6），避免拼串分配
+4. region 覆盖用差分前缀和 O(1)
+5. 所有 Vec `with_capacity` 预分配
+6. **cutoff 扩到 3300 后 `contains` 必须走 BMP 位标志**，禁止 HashSet 逐字查
+
+⚠ S1 把 cutoff 从 42 扩到 3300，若实现是 `HashSet<char>` 逐字查，**性能会显著恶化**。务必确认走 `Class::CUTOFF` 位测试。
+
+---
+
+## 8. 验收表
+
+| # | 指标 | 目标 | 门禁 |
+|---|---|---|---|
+| 1 | clean `final_spans` | **0** | **一票否决** |
+| 2 | 资产 parity（CORE/SUPP/CUTOFF/FOLD/PUNCT/phrases） | 逐字符一致 | 是 |
+| 3 | `cutoff` 规模 | ≈3300 且含 了/说/也/难 | 是 |
+| 4 | `golden_fp` 全量 | 全部 0 final_spans | 是 |
+| 5 | `golden_fp` 模式覆盖 | 每模式 ≥3 条，总数 ≥75 | 是 |
+| 6 | `golden_wm ∩ golden_fp` | ∅ | 是 |
+| 7 | dense 长片段召回 | ≥90%（不低于 90.29%） | 是 |
+| 8 | `golden_wm` 分书召回 | 输出 dense/tech 各自数字 | 是（报告） |
+| 9 | `golden_wm_confirmed` 召回 | ≥95%（confirmed 非空后生效） | 条件 |
+| 10 | 五桶分解（含 B5） | 计数 + 各 10 样本 | 是 |
+| 11 | tech / dense median-of-5 | ≤270ms | 是 |
+| 12 | 优化前后 span | 逐字节相同 | 是 |
+| 13 | fmt / clippy -D warnings / workspace tests | 全绿 | 是 |
+
+指标 1 不达标，其余再好也不算完成。
+
+---
+
+## 9. 禁止项
+
+- ❌ 调整任何阈值、闸门条件、Gate1 保护模式
+- ❌ 修改 annotate 的收缩/扩展/尾吸收逻辑（B2b 259→31 已达标）
+- ❌ 启用 B.2 相邻合并（B2b=31 < 100，不触发）
+- ❌ 删除/改写 FP 样本来消除失败（必须先证明错标并记录）
+- ❌ 用 Python 独立实现 homo/CORE 判定做 fixture 筛选
+- ❌ 修改 `ad_scan.py` 本体
+- ❌ 为性能改变判定结果
+- ❌ 把整本小说提交 git
+- ❌ 无终端实录的"已达标"结论
+
+---
+
+## 10. 交付物
+
+1. 环境核查实录 + 三本书基线表
+2. `tools/asset_expected.py` + `asset_expected.json` + 各集合期望规模打印
+3. `tests/asset_parity.rs` + 逐集合差异报告（含 missing/extra 字符与码点）
+4. cutoff 修复前后对比 + `了/说/也/难` 断言结果
+5. `tools/diag_fp0041` 输出：逐字符分类表 + 引擎 homo 值 + 错因结论
+6. `tools/fixture_corrections.md`：fp0041 移动记录
+7. Rust fixture 生成器 + 重建后的 `golden_wm.jsonl` / `golden_fp.jsonl` + 筛选漏斗统计（候选总数→各条件淘汰数→入选数）
+8. `golden_fp` 分层×模式覆盖矩阵（含缺口与 synthetic 计数）
+9. 分书召回表 + 五桶分解（B1/B2a/B2b/B2c/**B5**）+ B5 逐条 gate 诊断
+10. `golden_sample_review.txt` / `.md`（30 条可勾选）+ CI 双轨配置
+11. median-of-5 性能表（5 次原始值 + median + max）+ 逐项优化 span 一致性验证
+12. 四条命令完整终端输出 + commit hash 与 message
+
+---
+
+## 11. 迭代终点
+
+**资产 parity 全通过 ∧ clean=0 ∧ golden_fp 全 0 ∧ dense 长片段召回 ≥90% ∧ tech median ≤270ms**
+
+`golden_wm` 95% 门禁在人工确认 30 条后生效，本轮**不作为阻断项**，但必须输出分书数字与 B5 诊断供裁决。
+
+任一未达，输出差距与根因，等待裁决，**不得自行妥协指标**。

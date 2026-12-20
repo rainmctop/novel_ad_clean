@@ -12,6 +12,46 @@ use crate::assets::Assets;
 use crate::engine::{Engine, EngineOut, LineCtx};
 use crate::profile::Profile;
 
+/// 不参与扩展的标点（照抄 ad_scan `NO_EXPAND_PUNCT`）。
+#[inline]
+pub fn is_no_expand_punct(c: char) -> bool {
+    matches!(
+        c,
+        '!' | '！'
+            | ','
+            | '，'
+            | '.'
+            | '。'
+            | '?'
+            | '？'
+            | ';'
+            | '；'
+            | '\''
+            | '"'
+            | '‘'
+            | '’'
+            | '“'
+            | '”'
+    )
+}
+
+/// 可扩展标点：`EDGE_PUNCT - NO_EXPAND_PUNCT` 加 `^&|\\``。
+#[inline]
+pub fn is_expand_punct(c: char) -> bool {
+    (crate::engine::score::contrib::is_edge_punct(c) && !is_no_expand_punct(c))
+        || matches!(c, '^' | '&' | '|' | '\\' | '`')
+}
+
+#[inline]
+pub fn is_grammar_right_cut(c: char) -> bool {
+    matches!(c, '是' | '一' | '起')
+}
+
+#[inline]
+pub fn is_sentence_initial_cut(c: char) -> bool {
+    c == '是'
+}
+
 /// Annotate 引擎实现。
 #[derive(Default)]
 pub struct AnnotateEngine;

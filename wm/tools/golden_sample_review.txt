@@ -1,0 +1,151 @@
+golden_wm 人工抽检（种子 20261220；dense/tech 各15；homo/digit_len 分桶；待人工勾选）
+
+[WM-001] wm0317 dense_xianjian L13786 homo=4 digit_len=4 exotic=2
+  原文: 蛇尾从正中劈烂,巨大的力道从宫殿层⑦⑵傘【ling逝⑨棋厁丝】直接贯穿到了下层,浮岛宫殿中的人在这一瞬
+  目标: ling逝⑨棋厁丝
+  判定: □真水印  □误标  理由:______
+
+[WM-002] wm0345 dense_xianjian L16163 homo=4 digit_len=6 exotic=3
+  原文:   曦阙的这番话【,棋IIsan龄丝氵⒋】隆云仔细思考了有一会儿,终于微微变了脸色
+  目标: ,棋IIsan龄丝氵⒋
+  判定: □真水印  □误标  理由:______
+
+[WM-003] wm0386 dense_xianjian L20744 homo=5 digit_len=9 exotic=4
+  原文:   “【(七)尔③ling似⒐齐③司】算啦!”
+  目标: (七)尔③ling似⒐齐③司
+  判定: □真水印  □误标  理由:______
+
+[WM-004] wm0363 dense_xianjian L18687 homo=7 digit_len=4 exotic=1
+  原文: ,而另一方面……这是自己还在女扮男装的时【溜林陾陾厁⑷坝芭斯】候琢磨出来的玩法,也没有被普及开来,这丫
+  目标: 溜林陾陾厁⑷坝芭斯
+  判定: □真水印  □误标  理由:______
+
+[WM-005] wm0389 dense_xianjian L20946 homo=7 digit_len=7 exotic=1
+  原文:   “我也跟二当家一同前往吧.”【玐③陵就林柒玖吴扒】慕倾欢开口道,“关于您的事情可都是在下在
+  目标: 玐③陵就林柒玖吴扒
+  判定: □真水印  □误标  理由:______
+
+[WM-006] wm0388 dense_xianjian L20842 homo=6 digit_len=9 exotic=3
+  原文:   屋子【峮$VI岜玖午扒O⑷玲⒌】里昏昏暗暗的,摆设似乎有些凌乱,但娘亲跟
+  目标: 峮$VI岜玖午扒O⑷玲⒌
+  判定: □真水印  □误标  理由:______
+
+[WM-007] wm0383 dense_xianjian L20408 homo=8 digit_len=7 exotic=1
+  原文:   “看来,只有我亲自做【(八)彡另韭邻qi就吾拔】撩些什么,才能让这座城,才能让南域之人承
+  目标: (八)彡另韭邻qi就吾拔
+  判定: □真水印  □误标  理由:______
+
+[WM-008] wm0387 dense_xianjian L20745 homo=8 digit_len=8 exotic=1
+  原文:   具体的缘由,远沧灵也想【遛令(二)陾叄④巴扒斯】不出来,干脆就不想了,继续研究起了卷宗里
+  目标: 遛令(二)陾叄④巴扒斯
+  判定: □真水印  □误标  理由:______
+
+[WM-009] wm0420 dense_xianjian L24460 homo=5 digit_len=3 exotic=1
+  原文:   伍壹齐…【坝爸·ling七柳伊】“碧落!”
+  目标: 坝爸·ling七柳伊
+  判定: □真水印  □误标  理由:______
+
+[WM-010] wm0358 dense_xianjian L17763 homo=5 digit_len=7 exotic=3
+  原文:   “道【erling⒏⒌陵(九)三瘤久qun】别?”
+  目标: erling⒏⒌陵(九)三瘤久qun
+  判定: □真水印  □误标  理由:______
+
+[WM-011] wm0398 dense_xianjian L22122 homo=5 digit_len=8 exotic=3
+  原文:   “咳咳……”远沧【灵IIjiuO⒌彡罢器吆III】轻咳了几声,笑着挠了挠头,“不出意外的话
+  目标: 灵IIjiuO⒌彡罢器吆III
+  判定: □真水印  □误标  理由:______
+
+[WM-012] wm0667 dense_xianjian L50430 homo=7 digit_len=4 exotic=3
+  原文: 【  (六)另児erIII逝爸⑻逝;峮】整个火方之地,并非单纯是因为火王而命名的
+  目标:   (六)另児erIII逝爸⑻逝;峮
+  判定: □真水印  □误标  理由:______
+
+[WM-013] wm0384 dense_xianjian L20447 homo=7 digit_len=7 exotic=1
+  原文: ,只见在视线的最远处,慕倾寒以及其他的小【屋I器-巴(八)〇弃刘依】镇之民也在向她们招着手.
+  目标: 屋I器-巴(八)〇弃刘依
+  判定: □真水印  □误标  理由:______
+
+[WM-014] wm0396 dense_xianjian L21894 homo=6 digit_len=8 exotic=3
+  原文: 沧灵小心翼翼地瞅了瞅音溟月,见对方并没有【①迩磷叁貳龄柒⒋ba】拒绝她的意思,随后才拍了拍胸脯,自信满满
+  目标: ①迩磷叁貳龄柒⒋ba
+  判定: □真水印  □误标  理由:______
+
+[WM-015] wm0392 dense_xianjian L21072 homo=9 digit_len=7 exotic=1
+  原文:   闻言【囷伊弍零删児令齐斯ba,】远沧灵点了点头,旋即收起了长剑,“不过,
+  目标: 囷伊弍零删児令齐斯ba,
+  判定: □真水印  □误标  理由:______
+
+[WM-016] wm0893 tech_fanpai L5994 homo=4 digit_len=2 exotic=1
+  原文: 【QU~N武衣霓爸⑻】'邻企熘印(
+  目标: QU~N武衣霓爸⑻
+  判定: □真水印  □误标  理由:______
+
+[WM-017] wm0985 tech_fanpai L15573 homo=5 digit_len=5 exotic=1
+  原文: 【r罢II<IOjiu林柒酒罢囷]】
+  目标: r罢II<IOjiu林柒酒罢囷]
+  判定: □真水印  □误标  理由:______
+
+[WM-018] wm0982 tech_fanpai L15213 homo=4 digit_len=10 exotic=4
+  原文: 【遛林栮IIsanIVVIII覇 寺 Qun】
+  目标: 遛林栮IIsanIVVIII覇 寺 Qun
+  判定: □真水印  □误标  理由:______
+
+[WM-019] wm0906 tech_fanpai L7320 homo=6 digit_len=4 exotic=1
+  原文: 【爸揪wu覇/磷O（五）裠】
+  目标: 爸揪wu覇/磷O（五）裠
+  判定: □真水印  □误标  理由:______
+
+[WM-020] wm0987 tech_fanpai L15589 homo=6 digit_len=6 exotic=2
+  原文: 5{群【柳令栮迩si八虾:IV#】
+  目标: 柳令栮迩si八虾:IV#
+  判定: □真水印  □误标  理由:______
+
+[WM-021] wm0997 tech_fanpai L16710 homo=7 digit_len=8 exotic=2
+  原文: 【 吴⑴气疤扒O弃陆尹LING 】梦
+  目标:  吴⑴气疤扒O弃陆尹LING 
+  判定: □真水印  □误标  理由:______
+
+[WM-022] wm0993 tech_fanpai L16306 homo=8 digit_len=4 exotic=1
+  原文:  群 ?聊【 意貳冷衫倭溜〔泣IV爸?】
+  目标:  意貳冷衫倭溜〔泣IV爸?
+  判定: □真水印  □误标  理由:______
+
+[WM-023] wm0986 tech_fanpai L15575 homo=10 digit_len=7 exotic=1
+  原文: 【羣鳍陾叄 另斯I鸠（r七） 厁四】
+  目标: 羣鳍陾叄 另斯I鸠（r七） 厁四
+  判定: □真水印  □误标  理由:______
+
+[WM-024] wm0989 tech_fanpai L15952 homo=8 digit_len=8 exotic=2
+  原文: 【栮:陵捌〖呜笼〗⑼掺留⑼麇】
+  目标: 栮:陵捌〖呜笼〗⑼掺留⑼麇
+  判定: □真水印  □误标  理由:______
+
+[WM-025] wm0850 tech_fanpai L3536 homo=5 digit_len=3 exotic=1
+  原文: 【亻尔冷爸U⑸)Q灵】诌三究帬
+  目标: 亻尔冷爸U⑸)Q灵
+  判定: □真水印  □误标  理由:______
+
+[WM-026] wm0981 tech_fanpai L15153 homo=4 digit_len=7 exotic=3
+  原文: 【qun疤⑶磷韭U 球VII】诌紦
+  目标: qun疤⑶磷韭U 球VII
+  判定: □真水印  □误标  理由:______
+
+[WM-027] wm0912 tech_fanpai L7759 homo=5 digit_len=8 exotic=4
+  原文: 【二O⑻⑸ling咎厁留jiu灵】猛
+  目标: 二O⑻⑸ling咎厁留jiu灵
+  判定: □真水印  □误标  理由:______
+
+[WM-028] wm0969 tech_fanpai L13914 homo=6 digit_len=4 exotic=1
+  原文: 【箘（三）林揪零⑼舞（八）〓】
+  目标: 箘（三）林揪零⑼舞（八）〓
+  判定: □真水印  □误标  理由:______
+
+[WM-029] wm0980 tech_fanpai L14991 homo=7 digit_len=6 exotic=2
+  原文: 【午⑴泣⑻虾O起榴盈灵】猛
+  目标: 午⑴泣⑻虾O起榴盈灵
+  判定: □真水印  □误标  理由:______
+
+[WM-030] wm0928 tech_fanpai L9455 homo=7 digit_len=8 exotic=2
+  原文: 灵猛【巴O叁澪⑼⊙旗 U鸠 洽八】
+  目标: 巴O叁澪⑼⊙旗 U鸠 洽八
+  判定: □真水印  □误标  理由:______

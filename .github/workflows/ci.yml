@@ -35,9 +35,8 @@ jobs:
           workspaces: wm
       - name: rustfmt
         run: cargo fmt --all -- --check
-      # 骨架期用 -W warnings（不 deny），待 P5 清零后再收紧。
       - name: clippy
-        run: cargo clippy --workspace --all-targets --locked -- -W warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   # ---------------------------------------------------------- build-test
   build-test:
@@ -58,8 +57,9 @@ jobs:
         run: cargo build --workspace --locked
       - name: build (release)
         run: cargo build --workspace --release --locked
+      # golden_fp/confirmed 为 blocking；pending 仅打印分书召回，不阻断。
       - name: test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --all-features --locked --no-fail-fast -- --nocapture
 
   # ------------------------------------------------------------ features
   features:

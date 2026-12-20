@@ -76,7 +76,7 @@ const NO_NL_RANGES: &[(u32, u32)] = &[
 /// - CJK 汉字：仅当命中 CORE/SUPP（即同音字表）才为强
 /// - 非 CJK：`CORE`/`SUPP`/`ROMAN`/`ENCODED` 或在数字区码位或 Unicode `No`/`Nl` 类
 ///
-/// **铁律**：`Sm`/`So`（如 ⊙ ∞ ° ω △）一律不算强字符——这是颜文字/音符/几何图形免疫的根本。
+/// 非 CORE/SUPP 的 `Sm`/`So`（如 ω △）不会仅因图形类别算强；`⊙` 等 CORE 成员按上式为强。
 /// `is_cjk()` 已覆盖 U+4E00..U+9FFF（CJK Unified Ideographs），其内普通汉字（视/一/了…）
 /// 不在 CORE/SUPP → 返回 false。
 #[inline]
@@ -91,8 +91,8 @@ pub fn is_strong(sch: &Sch) -> bool {
     if is_cjk(sch.orig) {
         return false;
     }
-    // 注意：**不得**因 `ENCODED`/`ROMAN` 标志位直接判强——`⊙ ○ 〓` 等 So/Sm 符号
-    // 虽在编码表内，但不在 `NUM_RANGES` 且非 `No`/`Nl`，照抄 ad_scan 必须为非强字符。
+    // 注意：**不得**仅因 `ENCODED`/`ROMAN` 标志位判强——非 CORE 的 So/Sm 符号
+    // 若不在 `NUM_RANGES` 且非 `No`/`Nl`，照抄 ad_scan 必须为非强字符。
     if is_in_num_range(sch.orig) {
         return true;
     }
@@ -363,10 +363,12 @@ mod tests {
     }
 
     #[test]
-    fn emoticon_not_strong() {
-        // ⊙ 在 homo.tsv (value=0, st=2) → ENCODED，但 U+2299 不在 NUM_RANGES → 非强字符
-        let s = sch("⊙", 0);
-        assert!(!is_strong(&s), "⊙ 不应为强字符");
+    fn symbol_strength_matches_core_membership() {
+        let emoticon = sch("ω", 0);
+        assert!(!is_strong(&emoticon), "非 CORE 颜文字 ω 不应为强字符");
+        // ad_scan.is_strong：非 CJK 字符命中 CORE/SUPP 即为强字符。
+        let special_core = sch("⊙", 0);
+        assert!(is_strong(&special_core), "CORE 符号 ⊙ 应为强字符");
     }
 
     #[test]

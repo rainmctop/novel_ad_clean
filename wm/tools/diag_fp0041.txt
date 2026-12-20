@@ -1,0 +1,23 @@
+fp0041 source=tech_fanpai:7542 span=[1,13) target=尹笼伊器丝{$_韭死久扒
+原文: 靈尹笼伊器丝{$_韭死久扒
+idx | orig | codepoint | cls_bits | CORE | SUPP | digit | homo_contribution
+1 | '尹' | U+5C39 | 0x00000002 | false | true | None | true
+2 | '笼' | U+7B3C | 0x00002001 | true | false | Some(Dig { v: 0, sys: HanCommon, st: 1 }) | true
+3 | '伊' | U+4F0A | 0x00000002 | false | true | None | true
+4 | '器' | U+5668 | 0x00002001 | true | false | Some(Dig { v: 7, sys: HanCommon, st: 1 }) | true
+5 | '丝' | U+4E1D | 0x00002001 | true | false | Some(Dig { v: 4, sys: HanCommon, st: 1 }) | true
+6 | '{' | U+007B | 0x00000260 | false | false | None | false
+7 | '$' | U+0024 | 0x00000060 | false | false | None | false
+8 | '_' | U+005F | 0x00000060 | false | false | None | false
+9 | '韭' | U+97ED | 0x00002003 | true | true | Some(Dig { v: 9, sys: HanCommon, st: 1 }) | true
+10 | '死' | U+6B7B | 0x00002001 | true | false | Some(Dig { v: 4, sys: HanCommon, st: 1 }) | true
+11 | '久' | U+4E45 | 0x00002001 | true | false | Some(Dig { v: 9, sys: HanCommon, st: 1 }) | true
+12 | '扒' | U+6252 | 0x00002001 | true | false | Some(Dig { v: 8, sys: HanCommon, st: 1 }) | true
+engine cjk_homophone_count([1,13)) = 9
+signals: homo=9 digit_len=7 exotic=0 digits=0749498 brand=false
+legacy generator direct-first span=[6,9) text={$_ homo=0
+report context:   上下文: 靈尹笼伊器丝⟦…⟧韭死久扒
+report 删除子串与上下文标记均指向 [6,9)，人工确真目标则为 [1,13)；二者不是同一 span。
+当前引擎与 Rust 生成器均直接调用 cjk_homophone_count；人工目标 homo=9，旧片段 homo=0。历史 fp0041 中间产物不在当前 checkout，不能伪称恢复其当时计算值。
+score final_spans=[]
+score protected=[]

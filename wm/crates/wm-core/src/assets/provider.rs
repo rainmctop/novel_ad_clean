@@ -76,20 +76,88 @@ pub struct PhraseTable {
     pub p4: HashSet<String>,
 }
 
-/// 同音字表：常用同音字（st=1，不可锚）与标准/异体数词。
+impl PhraseTable {
+    /// 解析冻结的 `p1 = [...]` 等字符串数组；不引入 TOML 运行时依赖。
+    pub fn parse_toml(s: &str) -> Result<Self> {
+        let mut out = Self::default();
+        let mut section = None;
+        for (lineno, raw) in s.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') || line == "]" {
+                if line == "]" {
+                    section = None;
+                }
+                continue;
+            }
+            if let Some((name, rest)) = line.split_once('=') {
+                let name = name.trim();
+                let target = match name {
+                    "p1" => &mut out.p1,
+                    "p2" => &mut out.p2,
+                    "p3" => &mut out.p3,
+                    "p4" => &mut out.p4,
+                    _ => {
+                        return Err(Error::Asset(format!(
+                            "phrases.toml:{}: unknown table {name}",
+                            lineno + 1
+                        )))
+                    }
+                };
+                let rest = rest.trim();
+                if rest == "[" {
+                    section = Some(name);
+                } else if rest != "[]" {
+                    return Err(Error::Asset(format!(
+                        "phrases.toml:{}: expected [..] or []",
+                        lineno + 1
+                    )));
+                }
+                let _ = target;
+                continue;
+            }
+            let Some(name) = section else {
+                continue;
+            };
+            let item = line.strip_suffix(',').unwrap_or(line);
+            let value = item
+                .strip_prefix('"')
+                .and_then(|v| v.strip_suffix('"'))
+                .ok_or_else(|| {
+                    Error::Asset(format!(
+                        "phrases.toml:{}: expected quoted string",
+                        lineno + 1
+                    ))
+                })?;
+            let target = match name {
+                "p1" => &mut out.p1,
+                "p2" => &mut out.p2,
+                "p3" => &mut out.p3,
+                "p4" => &mut out.p4,
+                _ => unreachable!(),
+            };
+            target.insert(value.to_string());
+        }
+        Ok(out)
+    }
+}
+
+/// 同音字与 CORE 资产：数字映射和仅 CORE 成员分开，避免虚构数字值。
 #[derive(Clone, Debug, Default)]
 pub struct HomoTable {
     /// 字符 → (数字值, 强度)；强度语义见 [`crate::corpus::shadow::Dig`]。
     pub map: HashMap<char, (u8, u8)>,
+    /// `EXTRA_WORDS ∪ SPECIAL_SYMBOLS` 中无数字值的 CORE 字符。
+    pub core_only: HashSet<char>,
 }
 
 impl HomoTable {
-    /// 从 TSV 解析：`字<TAB>digit<TAB>强度`。跳过空白行与 `#` 注释行。
+    /// 从 TSV 解析：`字<TAB>digit<TAB>强度`；digit `-` 表示仅 CORE。
     pub fn parse_tsv(s: &str) -> Result<Self> {
         let mut map = HashMap::new();
-        for (lineno, line) in s.lines().enumerate() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
+        let mut core_only = HashSet::new();
+        for (lineno, raw) in s.lines().enumerate() {
+            let line = raw.trim_end_matches('\r');
+            if line.trim().is_empty() || line.trim_start().starts_with('#') {
                 continue;
             }
             let parts: Vec<&str> = line.split('\t').collect();
@@ -103,6 +171,10 @@ impl HomoTable {
             let ch = parts[0].chars().next().ok_or_else(|| {
                 Error::Asset(format!("homo.tsv:{}: empty char field", lineno + 1))
             })?;
+            if parts[1].trim() == "-" {
+                core_only.insert(ch);
+                continue;
+            }
             let v: u8 = parts[1].trim().parse().map_err(|_| {
                 Error::Asset(format!(
                     "homo.tsv:{}: invalid digit value '{}'",
@@ -119,7 +191,7 @@ impl HomoTable {
             })?;
             map.insert(ch, (v, st));
         }
-        Ok(Self { map })
+        Ok(Self { map, core_only })
     }
 }
 

@@ -111,7 +111,7 @@ fn perf_pipeline_233w() {
 }
 
 #[test]
-#[ignore = "诊断：真实书 min-of-N 基准"]
+#[ignore = "诊断：真实书 median-of-5 基准"]
 fn bench_real_books() {
     use std::time::{Duration, Instant};
     let assets = load_assets().expect("assets");
@@ -138,11 +138,11 @@ fn bench_real_books() {
             best_shadow = best_shadow.min(d);
             std::hint::black_box(&sh);
         }
-        // 全管线：min of 3
-        let mut best_full = Duration::MAX;
-        let mut final_spans = 0usize;
-        let mut cands = 0usize;
-        for _ in 0..3 {
+        // 全管线：median of 5，保留原始顺序并另取 max。
+        let mut full_runs = Vec::with_capacity(5);
+        let mut final_spans = None;
+        let mut cands = None;
+        for _ in 0..5 {
             let t = Instant::now();
             let corpus = Corpus::prepare(&bytes, &assets, &cfg).expect("prepare");
             let engine = ScoreEngine {
@@ -176,20 +176,35 @@ fn bench_real_books() {
                 fs += out.final_spans.len();
                 cd += out.candidates.len();
             }
-            final_spans = fs;
-            cands = cd;
-            best_full = best_full.min(t.elapsed());
+            if let Some(expected) = final_spans {
+                assert_eq!(fs, expected, "5 次运行的 final_spans 必须一致");
+            } else {
+                final_spans = Some(fs);
+            }
+            if let Some(expected) = cands {
+                assert_eq!(cd, expected, "5 次运行的 candidates 必须一致");
+            } else {
+                cands = Some(cd);
+            }
+            full_runs.push(t.elapsed());
         }
+        let mut sorted_full = full_runs.clone();
+        sorted_full.sort();
+        let median_full = sorted_full[2];
+        let max_full = sorted_full[4];
+        let full_runs_ms: Vec<f64> = full_runs.iter().map(|d| d.as_secs_f64() * 1000.0).collect();
         println!(
-            "{:<28} chars={:<9} lines={:<7} shadow={:>7.3} ns/char | full={:>8.3} ms ({:>6.2} ns/char) | final={} cand={}",
+            "{:<28} chars={:<9} lines={:<7} shadow_min={:>7.3} ns/char | full_runs_ms={:?} | full_median={:>8.3} ms full_max={:>8.3} ms ({:>6.2} ns/char) | final={} cand={}",
             path.rsplit('/').next().unwrap(),
             nchars,
             text.lines().count(),
             best_shadow.as_nanos() as f64 / nchars as f64,
-            best_full.as_secs_f64() * 1000.0,
-            best_full.as_nanos() as f64 / nchars as f64,
-            final_spans,
-            cands,
+            full_runs_ms,
+            median_full.as_secs_f64() * 1000.0,
+            max_full.as_secs_f64() * 1000.0,
+            median_full.as_nanos() as f64 / nchars as f64,
+            final_spans.unwrap(),
+            cands.unwrap(),
         );
     }
 }
