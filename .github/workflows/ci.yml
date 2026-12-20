@@ -114,3 +114,49 @@ jobs:
       # 验证 Cargo.toml 中 rust-version 声明真实可编译。
       - name: check workspace
         run: cargo check --workspace --locked
+
+  # ---------------------------------------------------------------- wasm
+  # wm-wasm 是独立 workspace（根 workspace 已 exclude），lock 由本 job 生成。
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain + wasm32
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm/crates/wm-adapters/wm-wasm
+      - name: install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: check wasm feature
+        working-directory: wm/crates/wm-adapters/wm-wasm
+        run: cargo check --features wasm --target wasm32-unknown-unknown
+      - name: build native baseline
+        working-directory: wm
+        run: cargo build --release -p wm-cli --locked
+      - name: wasm-pack build
+        working-directory: wm/crates/wm-adapters/wm-wasm
+        run: wasm-pack build --target web --out-dir ../../../web/pkg -- --features wasm
+      - name: size gate
+        working-directory: .
+        run: |
+          f=web/pkg/wm_wasm_bg.wasm
+          raw=$(stat -c%s "$f"); gz=$(gzip -c "$f" | wc -c)
+          echo "raw=$raw gzip=$gz" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$raw" -le 614400
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: consistency
+        working-directory: .
+        run: node web/test/consistency.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-pkg
+          path: web/pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-cargo-lock
+          path: wm/crates/wm-adapters/wm-wasm/Cargo.lock

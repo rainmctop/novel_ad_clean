@@ -1,11 +1,18 @@
+# wm-wasm · 独立 workspace
+#
+# 独立于根 workspace（根 Cargo.toml 已 exclude），
+# 因此 wasm-bindgen 依赖不参与根 workspace 的离线 --locked 构建；
+# 本目录的 Cargo.lock 由 CI 首次构建生成。
+
+[workspace]
+
 [package]
 name = "wm-wasm"
-description = "WASM 宿主（wasm-bindgen）：clean(text, aggressive, learn_db) → WmResult。Worker 友好，无阻塞 IO。"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-authors.workspace = true
+version = "0.0.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["wm team"]
+description = "WASM 宿主：clean/scan 复用 wm-core 判定，不重写任何判定逻辑"
 
 [lib]
 name = "wm_wasm"
@@ -14,8 +21,11 @@ path = "src/lib.rs"
 
 [features]
 default = []
-wasm = ["dep:wasm-bindgen"]
+wasm = ["dep:wasm-bindgen", "dep:serde", "dep:serde-wasm-bindgen", "wm-core/serde"]
 
 [dependencies]
-wm-core.workspace = true
+wm-core = { path = "../../wm-core" }
+wm-assets = { path = "../../wm-assets" }
 wasm-bindgen = { version = "0.2", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }

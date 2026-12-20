@@ -3,12 +3,13 @@
 # 依赖方向：适配层(L6) → 自动化(L7) → 核心(wm-core)。核心零外部依赖，UI/IO 无关。
 [workspace]
 resolver = "2"
+# wm-wasm 为独立 workspace（自带 Cargo.lock，wasm-bindgen 依赖不参与离线 --locked 构建）
+exclude = ["crates/wm-adapters/wm-wasm"]
 members = [
     "crates/wm-core",
     "crates/wm-assets",
     "crates/wm-adapters/wm-cli",
     "crates/wm-adapters/wm-tui",
-    "crates/wm-adapters/wm-wasm",
     "crates/wm-adapters/wm-ffi",
     "crates/wm-automation",
     "crates/wm-testkit",
