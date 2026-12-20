@@ -4,7 +4,7 @@
 > ```
 > cargo run -p wm-cli --release -- scan corpus/anchor_zhengpai.txt --json /tmp/c2_anchor_zhengpai.json
 > cargo test -p wm-assets --test b2_triage_p60 -- --ignored --nocapture
-> python3 tools/recall_audit.py --report "data/正派团宠惊坐起反派竟是我自己⊙完本.clean.report.txt" \
+> python3 tools/archive/recall_audit.py --report "data/正派团宠惊坐起反派竟是我自己⊙完本.clean.report.txt" \
 >     --book corpus/anchor_zhengpai.txt --json /tmp/c2_anchor_zhengpai.json
 > ```
 > 判据（与 P6.0 相同，仅修正 `normalCJK` 口径）：
@@ -102,5 +102,5 @@ mixed |行34884|t="流玲爾鸸衫思捌⒏肆"|f="…肆群·聊"|extra="群·�
 
 1. B2a 主体（133/154）是 **report 碎片**，不是引擎过吞；不得为指标回退。
 2. B2a-2 的真实条数远小于 P6.0 统计（33/25 → 8/12），修正点是「品牌锚字不算散文岛」。
-3. 新书召回 anchor 75.49%、mixed 79.85%（`tools/recall_audit.py`，分母 812/824）。
+3. 新书召回 anchor 75.49%、mixed 79.85%（`tools/archive/recall_audit.py`，分母 812/824）。
    距 80% 的 anchor 缺口 37 条，落在 B2b/B2c/无 final 三桶，需 Gate1/Tier 口径裁决后才能动。

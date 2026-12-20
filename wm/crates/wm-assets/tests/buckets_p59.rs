@@ -1,11 +1,11 @@
 //! P5.9 S4：新书五桶归因（数据源 = report **目标**，非 golden_wm）。
 //!
 //! 口径：`RECALL_SPEC.md` 冻结（eff_len≥8 且全书唯一定位的 report 条目）。
-//! 目标 TSV 由 `tools/recall_audit.py --out` 生成（`行号<TAB>原文<TAB>起<TAB>止`，码点）。
+//! 目标 TSV 由 `tools/archive/recall_audit.py --out` 生成（`行号<TAB>原文<TAB>起<TAB>止`，码点）。
 //!
 //! 运行：
 //! ```text
-//! python3 tools/recall_audit.py --report ... --book ... --json ... --out /tmp/uniq_anchor.tsv
+//! python3 tools/archive/recall_audit.py --report ... --book ... --json ... --out /tmp/uniq_anchor.tsv
 //! cargo test -p wm-assets --release --test buckets_p59 -- --ignored --nocapture
 //! ```
 
