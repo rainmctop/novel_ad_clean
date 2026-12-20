@@ -133,7 +133,11 @@ fn is_han(sch: &Sch) -> bool {
     ('\u{4e00}'..='\u{9fff}').contains(&sch.orig)
 }
 
-/// 可扩展字符（照抄 `is_expandable`）。
+/// 可扩展字符（照抄 `is_expandable`，另补 `ad_scan` 的 `SPECIAL_SYMBOLS`）。
+///
+/// ad_scan 把 74 个特殊符号并入 `CORE`，故其扩展阶段能吸收 `〤 〆 〇 ♪` 这类边缘符号；
+/// 本项目铁律不允许 `Sm/So` 进 `is_strong`（见 `contrib.rs` 顶部），故这里**只**在
+/// 扩展判定补一份符号集，不改变计分/强度口径。
 #[inline]
 fn is_expandable(sch: &Sch) -> bool {
     let c = sch.orig;
@@ -145,6 +149,38 @@ fn is_expandable(sch: &Sch) -> bool {
         || sch.cls.intersects(Class::ENCODED)
         || sch.cls.intersects(Class::EMOTICON)
         || sch.cls.intersects(Class::HARD_PUNCT)
+        || is_special_symbol(c)
+}
+
+/// `ad_scan.py::SPECIAL_SYMBOLS` 中非 ASCII、非汉字的符号子集（扩展专用，不计分）。
+pub const SPECIAL_SYMBOLS: &[char] = &[
+    '∞', '∠', '〼', 'Ⴙ', 'ɘ', 'і', 'ṽ', '𝟁', 'ս', 'ᑎ', 'ꬲ', 'ᖇ', '𝘒', 'Ƨ', '⁤', '\u{200f}', '𝗡',
+    '𐍇', '\u{200e}', 'ԛ', 'ɲ', '𐍅', '𝛆', 'Ꮕ', 'η', '𝙰', 'ↀ', '〫', '〬', '〶', 'ι', '⁣', '〓', '〃',
+    '〜', '〾', '〟', '〭', '〇', '〽', '〆', '〠', '〄', '〰', '〈', '〉', '〯', '〞', '〮', '〚', '〛',
+    '〖', '〗', '〘', '〙', '〔', '〕', 'Ⅹ', '∆', '『', '』', '⊖', '〤', '〧', '〨', 'ƻ',
+    '\u{200d}', '𝖟', '〩', '々', '↗', '°', 'Ῠ', 'Ꮼ',
+];
+
+/// `SPECIAL_SYMBOLS` 的 O(1) 成员判定（BMP 位图；增补平面字符线性兜底）。
+pub fn is_special_symbol(c: char) -> bool {
+    // 先按 BMP 位图快判（绝大多数符号 < U+10000）。
+    static BMP: std::sync::OnceLock<[u64; 1024]> = std::sync::OnceLock::new();
+    let bits = BMP.get_or_init(|| {
+        let mut b = [0u64; 1024];
+        for &x in SPECIAL_SYMBOLS {
+            let cp = x as usize;
+            if cp < 0x10000 {
+                b[cp >> 6] |= 1u64 << (cp & 63);
+            }
+        }
+        b
+    });
+    let cp = c as usize;
+    if cp < 0x10000 {
+        (bits[cp >> 6] >> (cp & 63)) & 1 == 1
+    } else {
+        SPECIAL_SYMBOLS.contains(&c)
+    }
 }
 
 /// 不可扩展标点（`NO_EXPAND_PUNCT`）。
