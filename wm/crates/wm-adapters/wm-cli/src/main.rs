@@ -12,6 +12,7 @@ use wm_core::corpus::shadow::Class;
 use wm_core::corpus::Corpus;
 use wm_core::engine::score::{ScoreEngine, ScoreOut};
 use wm_core::engine::LineCtx;
+use wm_core::report::Tier;
 
 /// 单行扫描记录（JSON 用）。
 struct LineRec {
@@ -45,6 +46,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scan") => cmd_scan(&args[1..]),
+        Some("clean") => cmd_clean(&args[1..]),
         Some("-h") | Some("--help") => {
             usage();
             ExitCode::SUCCESS
@@ -66,10 +68,17 @@ fn usage() {
         "wm — 小说水印清除工具（P2：只检测不删除）\n\n\
          用法：\n  \
          wm scan <book.txt> [--json out.json] [--profile] [--threshold N]\n\n\
+         wm clean <book.txt> [-o out.txt] [--report rep.txt] [--dry-run]\n         \
+         [--conservative] [--strict] [--learn-file path] [--no-learn]\n\n\
          选项：\n  \
          --json <path>    将逐行结果写入 JSON\n  \
          --profile        打印画像草稿（密度/周期/ASCII/颜文字）\n  \
-         --threshold <N>  覆盖嫌疑行分数阈值（默认 {}）",
+         --threshold <N>  覆盖嫌疑行分数阈值（默认 {}）\n  \
+         --conservative    Tier B 保留不删（仅删 A）\n  \
+         --dry-run        只出报告，不写清洗正文\n  \
+         --strict         检出删除即退出码 2\n  \
+         --learn-file     学习库路径（默认 <stem>.wm_learn.db）\n  \
+         --no-learn       禁用学习库",
         wm_core::engine::score::SUSPECT_THRESHOLD
     );
 }
@@ -125,6 +134,267 @@ fn cmd_scan(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+// ================ clean 子命令 ================
+
+fn cmd_clean(args: &[String]) -> ExitCode {
+    match run_clean(args) {
+        Ok(code) => code,
+        Err(msg) => {
+            eprintln!("错误：{msg}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn run_clean(args: &[String]) -> Result<ExitCode, String> {
+    let mut book: Option<String> = None;
+    let mut out_path: Option<String> = None;
+    let mut report_path: Option<String> = None;
+    let mut dry_run = false;
+    let mut conservative = false;
+    let mut strict = false;
+    let mut learn_file: Option<String> = None;
+    let mut no_learn = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "-o" | "--out" => out_path = Some(it.next().ok_or("--out 缺少参数")?.clone()),
+            "--report" => report_path = Some(it.next().ok_or("--report 缺少参数")?.clone()),
+            "--dry-run" => dry_run = true,
+            "--conservative" => conservative = true,
+            "--strict" => strict = true,
+            "--learn-file" => learn_file = Some(it.next().ok_or("--learn-file 缺少参数")?.clone()),
+            "--no-learn" => no_learn = true,
+            other if other.starts_with('-') => return Err(format!("未知参数 `{other}`")),
+            other => book = Some(other.to_string()),
+        }
+    }
+    let book = book.ok_or("缺少输入文件")?;
+
+    let assets = wm_assets::load_assets().map_err(|e| format!("资产加载失败：{e}"))?;
+    let bytes = std::fs::read(&book).map_err(|e| format!("读取 `{book}` 失败：{e}"))?;
+    let cfg = Config::default();
+    let corpus =
+        Corpus::prepare(&bytes, &assets, &cfg).map_err(|e| format!("语料预处理失败：{e}"))?;
+    let mut engine = ScoreEngine::default();
+    engine.whitelist = assets.whitelist.entries.clone();
+    engine.phrases = assets.phrases.all();
+
+    let shadow = &corpus.shadow;
+    let lines = &corpus.lines;
+    let total_lines = lines.len();
+    let total_chars = shadow.chars.len();
+
+    let mut recs: Vec<wm_core::interval::SpanRec> = Vec::new();
+    // 报告用明细：(行号 0-based, 相对起, 相对止, 原文, reason, decode, tier)
+    let mut detail: Vec<(u32, u32, u32, String, String, String, Tier)> = Vec::new();
+    let mut tier_c: Vec<(u32, String)> = Vec::new();
+    let mut protected: Vec<(u32, String, String)> = Vec::new();
+
+    for l in 0..total_lines {
+        let s = lines.starts[l] as usize;
+        let mut ce = lines.starts[l + 1] as usize;
+        if ce > s && shadow.chars[ce - 1].orig == '\n' {
+            ce -= 1;
+        }
+        if ce > s && shadow.chars[ce - 1].orig == '\r' {
+            ce -= 1;
+        }
+        let chars = &shadow.chars[s..ce];
+        let bs = lines.byte_starts[l] as usize;
+        let be = if ce < total_chars {
+            shadow.chars[ce].byte as usize
+        } else {
+            corpus.text.len()
+        };
+        let ctx = LineCtx {
+            no: l as u32,
+            text: &corpus.text[bs..be],
+            chars,
+            byte_base: lines.byte_starts[l],
+            sig: lines.sigs[l],
+        };
+        let out = engine.score_line(&ctx);
+        for d in &out.gate_decisions {
+            let (ds, de) = (d.span.start, d.span.end);
+            if ds >= de {
+                continue;
+            }
+            let dec = wm_core::engine::score::review::analyze_span(chars, ds as usize, de as usize)
+                .digits;
+            match d.tier {
+                Tier::A | Tier::B => {
+                    let reason = match d.tier {
+                        Tier::A => "白名单群号",
+                        _ => "混编水印",
+                    };
+                    recs.push(wm_core::interval::SpanRec {
+                        lo: lines.starts[l] + ds,
+                        hi: lines.starts[l] + de,
+                        tier: d.tier,
+                        reason: reason.to_string(),
+                        decode: dec.clone(),
+                    });
+                    detail.push((
+                        l as u32,
+                        ds,
+                        de,
+                        d.span.text.clone(),
+                        reason.into(),
+                        dec,
+                        d.tier,
+                    ));
+                }
+                Tier::C => tier_c.push((l as u32, d.span.text.clone())),
+                Tier::P => {
+                    protected.push((l as u32, format!("{:?}", d.reason), d.span.text.clone()))
+                }
+                Tier::Skip => {}
+            }
+        }
+    }
+
+    let merged = wm_core::interval::sort_merge(recs);
+    let deleted_chars: usize = merged
+        .iter()
+        .filter(|r| matches!(r.tier, Tier::A | Tier::B))
+        .map(|r| (r.hi - r.lo) as usize)
+        .sum();
+    let cleaned =
+        wm_core::interval::apply_once(&corpus.text, &shadow.chars, &merged, |t| match t {
+            Tier::A => true,
+            Tier::B => !conservative,
+            _ => false,
+        });
+
+    // 输出路径
+    let stem = std::path::Path::new(&book)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("out")
+        .to_string();
+    let out_path = out_path.unwrap_or_else(|| format!("{stem}.clean.txt"));
+    let report_path = report_path.unwrap_or_else(|| format!("{stem}.report.txt"));
+    if !dry_run {
+        std::fs::write(&out_path, cleaned.as_bytes())
+            .map_err(|e| format!("写入 `{out_path}` 失败：{e}"))?;
+    }
+
+    // ---- 学习库（TSV：group<TAB>count）----
+    let learn_path = learn_file.unwrap_or_else(|| format!("{stem}.wm_learn.db"));
+    let mut promoted: Vec<String> = Vec::new();
+    let mut learn_new = 0usize;
+    if !no_learn {
+        let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+        if let Ok(txt) = std::fs::read_to_string(&learn_path) {
+            for line in txt.lines() {
+                let mut p = line.split('\t');
+                if let (Some(g), Some(c)) = (p.next(), p.next()) {
+                    if let Ok(n) = c.parse::<u32>() {
+                        counts.insert(g.to_string(), n);
+                    }
+                }
+            }
+        }
+        for r in &merged {
+            if !matches!(r.tier, Tier::A | Tier::B) {
+                continue;
+            }
+            let d = &r.decode;
+            if d.len() < 9 || d.len() > 10 || assets.whitelist.entries.contains(d) {
+                continue;
+            }
+            let e = counts.entry(d.clone()).or_insert(0);
+            *e += 1;
+            learn_new += 1;
+            if *e >= 2 && !promoted.contains(d) {
+                promoted.push(d.clone());
+            }
+        }
+        let mut body = String::from("# wm learn db (group<TAB>count)\n");
+        for (g, c) in &counts {
+            let _ = writeln!(body, "{g}\t{c}");
+        }
+        std::fs::write(&learn_path, body)
+            .map_err(|e| format!("写入学习库 `{learn_path}` 失败：{e}"))?;
+    }
+
+    // ---- 报告 ----
+    let mut rep = String::with_capacity(1 << 16);
+    let _ = writeln!(rep, "== 删除清单（共 {} 处）==", detail.len());
+    for (l, ds, de, text, reason, dec, tier) in &detail {
+        let s0 = lines.starts[*l as usize] as usize;
+        let e0 = if (*l as usize) + 1 < total_lines {
+            let mut x = lines.starts[(*l as usize) + 1] as usize;
+            while x > s0 && matches!(shadow.chars[x - 1].orig, '\n' | '\r') {
+                x -= 1;
+            }
+            x
+        } else {
+            total_chars
+        };
+        let a = (*ds as usize).max(20) - 20;
+        let b = ((*de as usize) + 20).min(e0 - s0);
+        let pre: String = shadow.chars[s0 + a..s0 + *ds as usize]
+            .iter()
+            .map(|c| c.orig)
+            .collect();
+        let post: String = shadow.chars[s0 + *de as usize..s0 + b]
+            .iter()
+            .map(|c| c.orig)
+            .collect();
+        let _ = writeln!(rep, "[行{}] {reason} 解码={dec} tier={tier:?}", l + 1);
+        let _ = writeln!(rep, "删除: {text}");
+        let _ = writeln!(rep, "上下文: {pre}⟦…⟧{post}");
+        let _ = writeln!(rep);
+    }
+    let _ = writeln!(rep, "== 保护清单（共 {} 处）==", protected.len());
+    for (l, reason, text) in &protected {
+        let _ = writeln!(rep, "[行{}] {reason} {text}", l + 1);
+    }
+    let _ = writeln!(rep, "\n== 人工队列（Tier C，共 {} 处）==", tier_c.len());
+    for (l, text) in &tier_c {
+        let _ = writeln!(rep, "[行{}] {text}", l + 1);
+    }
+    let _ = writeln!(rep, "\n== 学习增量 ==");
+    let _ = writeln!(
+        rep,
+        "本次新增计数条目: {learn_new}；转正(≥2): {}",
+        promoted.len()
+    );
+    for g in &promoted {
+        let _ = writeln!(rep, "  {g}");
+    }
+    let _ = writeln!(rep, "\n== 画像摘要 ==");
+    let _ = writeln!(rep, "总行数: {total_lines}");
+    let _ = writeln!(rep, "总码点: {total_chars}");
+    let _ = writeln!(rep, "删除处数: {}", merged.len());
+    let _ = writeln!(rep, "删除码点: {deleted_chars}");
+    let _ = writeln!(
+        rep,
+        "删除占比: {:.4}%",
+        100.0 * deleted_chars as f64 / total_chars.max(1) as f64
+    );
+    std::fs::write(&report_path, rep).map_err(|e| format!("写入 `{report_path}` 失败：{e}"))?;
+
+    println!(
+        "clean 完成：删除 {} 处 / {} 码点（{:.3}%）；输出={}；报告={}",
+        merged.len(),
+        deleted_chars,
+        100.0 * deleted_chars as f64 / total_chars.max(1) as f64,
+        if dry_run {
+            "(dry-run 未写)".to_string()
+        } else {
+            out_path
+        },
+        report_path
+    );
+    if strict && !matches!(merged.len(), 0) {
+        return Ok(ExitCode::from(2));
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn run_scan(
