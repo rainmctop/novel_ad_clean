@@ -115,6 +115,7 @@ jobs:
         with:
           node-version: 20
       - name: consistency
+        working-directory: .
         run: node web/test/consistency.mjs
       - uses: actions/upload-artifact@v4
         with:
