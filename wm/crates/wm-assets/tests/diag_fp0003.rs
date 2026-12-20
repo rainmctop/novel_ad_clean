@@ -158,3 +158,38 @@ fn exotic_cases() {
         assert_eq!(sig.digit_len as usize, sig.digits.chars().count(), "digit_len 必须等于流长: {text}");
     }
 }
+
+/// P5.7 S2：wm0987 / wm0993 的 homo 逐字符取证。
+#[test]
+#[ignore]
+fn homo_evidence() {
+    use wm_core::corpus::shadow::Class;
+    let assets = load_assets().expect("assets");
+    let t = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("t");
+    for text in ["霖覇?物ling揪san瘤裙〆", "liu芭镹邬VIII另私"] {
+        let sh = Shadow::build(text, &t);
+        println!("== {text}");
+        for (i, c) in sh.chars.iter().enumerate() {
+            let is_cjk = matches!(c.orig as u32, 0x4E00..=0x9FFF);
+            println!(
+                "{i}\t{}\tU+{:04X}\t{:08b}\tcore={}\tsupp={}\tcjk={is_cjk}\tdigit={:?}",
+                c.orig,
+                c.orig as u32,
+                c.cls.0,
+                c.cls.contains(Class::CORE),
+                c.cls.contains(Class::SUPP),
+                c.digit().map(|d| d.v)
+            );
+        }
+        let n = sh.chars.len();
+        println!(
+            "homo={}",
+            wm_core::arbiter::gate1::cjk_homophone_count(&sh.chars, 0, n)
+        );
+        let sig = review::analyze_span(&sh.chars, 0, n);
+        println!(
+            "sig homo={} eff_len={} ratio={:.3} digit_len={} exotic={} stream={}",
+            sig.cjk_homo, sig.eff_len, sig.strong_ratio, sig.digit_len, sig.exotic, sig.digits
+        );
+    }
+}
