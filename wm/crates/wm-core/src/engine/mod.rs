@@ -67,6 +67,16 @@ pub enum RegexFamily {
     Whitespace,
 }
 
+/// 正则区间强度（P5.9 S2）：只有 Strong 计入 `strong_ratio` 分子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum RegionStrength {
+    /// 计入分子：品牌/群聊/首发/站点/带边界拼音/多字符罗马核心。
+    Strong,
+    /// 不计入：空白、裸 er、裸单字符 I/V。
+    Weak,
+}
+
 /// 正则命中。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -78,6 +88,8 @@ pub struct RegexHit {
     pub points: u8,
     /// 是否由骨架折叠扫描得出（`via` = 骨架折叠）。
     pub via_skeleton: bool,
+    /// 区间强度（P5.9 S2；`region_mask` 语义不变，仍用于收缩守卫）。
+    pub strength: RegionStrength,
 }
 
 /// 字符贡献（按字符全行去重，正则区间内不计）。

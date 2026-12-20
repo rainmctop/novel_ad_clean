@@ -21,7 +21,7 @@ use crate::arbiter::gate1::{self, ProtectHit, ProtectReason};
 use crate::assets::Assets;
 use crate::config::ScoreConfig;
 use crate::corpus::shadow::Sch;
-use crate::engine::{CharContrib, Engine, EngineOut, LineCtx, RegexHit};
+use crate::engine::{CharContrib, Engine, EngineOut, LineCtx, RegexHit, RegionStrength};
 use crate::profile::Profile;
 use crate::report::{Span, Tier};
 use crate::trace::Reject;
@@ -154,8 +154,10 @@ impl ScoreEngine {
             }
         }
 
-        // ---- 2. region_mask + regions ----
+        // ---- 2. region_mask + regions + strong_region ----
         let mut region_mask = vec![false; n];
+        // P5.9 S2：只有强族区间进 strong_ratio 分子；region_mask 语义不变（收缩守卫）。
+        let mut strong_region = vec![false; n];
         let mut regions: Vec<(usize, usize)> = Vec::new();
         for h in &regex_hits {
             let s = (h.start as usize).min(n);
@@ -163,6 +165,11 @@ impl ScoreEngine {
             regions.push((s, e));
             for m in region_mask.iter_mut().take(e).skip(s) {
                 *m = true;
+            }
+            if h.strength == RegionStrength::Strong {
+                for m in strong_region.iter_mut().take(e).skip(s) {
+                    *m = true;
+                }
             }
         }
 
@@ -217,7 +224,7 @@ impl ScoreEngine {
             }
             // 收缩前命中只决定诊断候选列表，不再提前终止；最终是否保护必须在收缩后重判。
             survivor_pairs.push((cs, ce));
-            let sig = review::analyze_span(chars, cs, ce);
+            let sig = review::analyze_span_with_region(chars, cs, ce, &strong_region);
             if veto_for(cs, ce, &sig).is_none() {
                 cand_spans.push(span_of(chars, cs, ce));
             }
@@ -239,7 +246,7 @@ impl ScoreEngine {
         let mut gate_decisions: Vec<GateDecision> = Vec::with_capacity(kept.len());
         let mut tier_c_count: u32 = 0;
         for &(gs, ge) in &kept {
-            let sig = review::analyze_span(chars, gs, ge);
+            let sig = review::analyze_span_with_region(chars, gs, ge, &strong_region);
             assert_eq!(
                 sig.cjk_homo as usize,
                 gate1::cjk_homophone_count(chars, gs, ge),

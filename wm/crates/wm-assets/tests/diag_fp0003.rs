@@ -42,7 +42,10 @@ fn fp0003_evidence() {
         env!("CARGO_MANIFEST_DIR")
     ))
     .expect("fp jsonl");
-    let line = raw.lines().find(|l| l.contains("\"fp0003\"")).expect("fp0003");
+    let line = raw
+        .lines()
+        .find(|l| l.contains("\"fp0003\""))
+        .expect("fp0003");
     println!("{line}");
 
     // 取 fixture 行文本与 span。
@@ -77,7 +80,10 @@ fn fp0003_evidence() {
     let (s, e) = (nums[0] as usize, nums[1] as usize);
     let chars = Shadow::build(&text, &t).chars;
     println!("原文: {text}");
-    println!("target=[{s},{e}) = {:?}", text.chars().skip(s).take(e - s).collect::<String>());
+    println!(
+        "target=[{s},{e}) = {:?}",
+        text.chars().skip(s).take(e - s).collect::<String>()
+    );
 
     println!("\nidx\torig\tcls_bits\tdigit_base\tdigit_supp\thomo\texotic");
     let mut base_stream = String::new();
@@ -86,7 +92,11 @@ fn fp0003_evidence() {
     for i in s..e {
         let c = chars[i];
         let d = t.digit(c.orig).map(|x| x.v);
-        let sd = if d.is_none() { supp.get(&c.orig).copied() } else { None };
+        let sd = if d.is_none() {
+            supp.get(&c.orig).copied()
+        } else {
+            None
+        };
         if let Some(v) = d {
             base_stream.push(char::from(b'0' + v));
             supp_stream.push(char::from(b'0' + v));
@@ -101,16 +111,18 @@ fn fp0003_evidence() {
         );
         println!(
             "{i}\t{}\t{:08b}\t{:?}\t{:?}\t{homo}\t{}",
-            c.orig,
-            c.cls.0,
-            d,
-            sd,
-            0
+            c.orig, c.cls.0, d, sd, 0
         );
     }
     let sig = review::analyze_span(&chars, s, e);
-    println!("\nbase stream = {base_stream}  (len {})", base_stream.chars().count());
-    println!("supp stream = {supp_stream}  (len {})", supp_stream.chars().count());
+    println!(
+        "\nbase stream = {base_stream}  (len {})",
+        base_stream.chars().count()
+    );
+    println!(
+        "supp stream = {supp_stream}  (len {})",
+        supp_stream.chars().count()
+    );
     println!(
         "base digit_len={} supp digit_len={}（+{supp_only}）",
         sig.digit_len,
@@ -127,12 +139,23 @@ fn fp0003_evidence() {
     let sp_ = review::analyze_span(&chars, s, e);
     println!("\n条件\tbase\tsupp");
     println!("homo\t{}\t{}", sp_.cjk_homo, sp_.cjk_homo);
-    println!("digit_len\t{}\t{}", sp_.digit_len, sp_.digit_len + supp_only);
+    println!(
+        "digit_len\t{}\t{}",
+        sp_.digit_len,
+        sp_.digit_len + supp_only
+    );
     println!("exotic\t{}\t{}", sp_.exotic, sp_.exotic);
     println!("brand\t{}\t{}", sp_.brand, sp_.brand);
     println!("eff_len\t{}\t{}", sp_.eff_len, sp_.eff_len);
-    println!("strong_ratio\t{:.3}\t{:.3}", sp_.strong_ratio, sp_.strong_ratio);
-    println!("tier\t{:?}\t{:?}", review::tier_for(&sp_, &wl_set), review::tier_for(&sp_, &wl_set));
+    println!(
+        "strong_ratio\t{:.3}\t{:.3}",
+        sp_.strong_ratio, sp_.strong_ratio
+    );
+    println!(
+        "tier\t{:?}\t{:?}",
+        review::tier_for(&sp_, &wl_set),
+        review::tier_for(&sp_, &wl_set)
+    );
 }
 
 /// S1.3 七条 exotic 断言（P5.5）。
@@ -153,9 +176,16 @@ fn exotic_cases() {
     for (text, want) in cases {
         let sh = Shadow::build(text, &t);
         let sig = review::analyze_span(&sh.chars, 0, sh.chars.len());
-        println!("exotic={} want={want} stream={} digit_len={} text={text}", sig.exotic, sig.digits, sig.digit_len);
+        println!(
+            "exotic={} want={want} stream={} digit_len={} text={text}",
+            sig.exotic, sig.digits, sig.digit_len
+        );
         assert_eq!(sig.exotic, want, "exotic 断言失败: {text}");
-        assert_eq!(sig.digit_len as usize, sig.digits.chars().count(), "digit_len 必须等于流长: {text}");
+        assert_eq!(
+            sig.digit_len as usize,
+            sig.digits.chars().count(),
+            "digit_len 必须等于流长: {text}"
+        );
     }
 }
 

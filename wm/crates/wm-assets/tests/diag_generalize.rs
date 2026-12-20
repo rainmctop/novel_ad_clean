@@ -42,8 +42,8 @@ fn dump_finals() {
     let raw = std::fs::read(&book).expect("book");
     let cfg = Config::default();
     let corpus = Corpus::prepare(&raw, &assets, &cfg).expect("corpus");
-    let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp)
-        .expect("tables");
+    let tables =
+        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
     let shadow = &corpus.shadow;
     let lines = &corpus.lines;
     for l in 0..lines.len() {

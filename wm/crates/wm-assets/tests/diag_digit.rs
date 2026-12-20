@@ -10,9 +10,12 @@ use wm_core::engine::score::review::whitelist_match;
 #[ignore]
 fn h1_h3_assertions() {
     let assets = load_assets().expect("assets");
-    let t = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
+    let t =
+        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
     println!("--- H1 SUPP 数字值 ---");
-    for c in ['叁', '泣', '溜', '舞', '爸', '另', '陵', '叄', '弎', '气', '崎', '锍'] {
+    for c in [
+        '叁', '泣', '溜', '舞', '爸', '另', '陵', '叄', '弎', '气', '崎', '锍',
+    ] {
         println!(
             "digit('{c}') = {:?}  cls={:?}",
             t.digit(c).map(|d| (d.v, d.st)),
@@ -35,7 +38,10 @@ fn h1_h3_assertions() {
         ("Repair-缺位", "62234884", "602234884"),
     ];
     for (name, stream, pat) in cases {
-        println!("{name:<12} stream={stream} pat={pat} -> {}", whitelist_match(stream, pat));
+        println!(
+            "{name:<12} stream={stream} pat={pat} -> {}",
+            whitelist_match(stream, pat)
+        );
     }
     println!("--- 苏州码 ---");
     for c in ['〡', '〢', '〣', '〤', '〥', '〦', '〧', '〨', '〩', '〸'] {

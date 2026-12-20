@@ -8,7 +8,7 @@
 //! `Sch::folded_char()`，不再逐行 `collect::<Vec<char>>()`。
 
 use crate::corpus::shadow::Sch;
-use crate::engine::{RegexFamily, RegexHit};
+use crate::engine::{RegexFamily, RegexHit, RegionStrength};
 
 /// 单次正则命中计分上限（`SCORE_REGEX_MAX`）。
 pub const SCORE_REGEX_MAX: u32 = 3;
@@ -174,7 +174,13 @@ fn match_unit(chars: &[Sch], i: usize, set: &CharSet, lit: &str, folded: bool) -
 }
 
 #[inline]
-fn push(out: &mut Vec<RegexHit>, family: RegexFamily, start: usize, end: usize) {
+fn push(
+    out: &mut Vec<RegexHit>,
+    family: RegexFamily,
+    start: usize,
+    end: usize,
+    strength: RegionStrength,
+) {
     let len = (end - start) as u32;
     out.push(RegexHit {
         family,
@@ -182,6 +188,7 @@ fn push(out: &mut Vec<RegexHit>, family: RegexFamily, start: usize, end: usize) 
         end: end as u32,
         points: len.min(SCORE_REGEX_MAX) as u8,
         via_skeleton: false,
+        strength,
     });
 }
 
@@ -205,7 +212,7 @@ fn scan_pair(
         let mut seps = 0;
         loop {
             if let Some(end) = match_unit(chars, k, right_set, right_lit, folded) {
-                push(out, family, i, end);
+                push(out, family, i, end, RegionStrength::Strong);
                 break;
             }
             if k < n && seps < 4 && is_sep_char(get(chars, k, folded)) {
@@ -243,7 +250,7 @@ fn scan_site(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
                 }
             }
             if ok {
-                push(out, RegexFamily::Site, i, k);
+                push(out, RegexFamily::Site, i, k, RegionStrength::Strong);
             }
         }
     }
@@ -268,7 +275,13 @@ fn scan_pinyin(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
         for py in cands {
             if let Some(end) = match_lit(chars, i, py, folded) {
                 if boundary_ok(chars, i, end, folded) {
-                    push(out, RegexFamily::PinyinDigit, i, end);
+                    // 裸 `er` 无词边界语义（her/very/water），不计入 strong_region。
+                    let strength = if *py == "er" {
+                        RegionStrength::Weak
+                    } else {
+                        RegionStrength::Strong
+                    };
+                    push(out, RegexFamily::PinyinDigit, i, end, strength);
                 }
             }
         }
@@ -287,7 +300,13 @@ fn scan_roman(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
         for core in cands {
             if let Some(end) = match_lit(chars, i, core, folded) {
                 if boundary_ok(chars, i, end, folded) {
-                    push(out, RegexFamily::Roman, i, end);
+                    // 多字符罗马核心才算强；裸 I/V 不计入。
+                    let strength = if core.chars().count() >= 2 {
+                        RegionStrength::Strong
+                    } else {
+                        RegionStrength::Weak
+                    };
+                    push(out, RegexFamily::Roman, i, end, strength);
                 }
             }
         }
@@ -319,7 +338,7 @@ fn scan_whitespace(chars: &[Sch], folded: bool, out: &mut Vec<RegexHit>) {
         let p1 = !before.is_some_and(|c| c.is_whitespace() || c.is_ascii_alphabetic())
             && !after.is_some_and(|c| c.is_whitespace() || c.is_ascii_alphabetic());
         if p1 || p2 {
-            push(out, RegexFamily::Whitespace, i, i + 1);
+            push(out, RegexFamily::Whitespace, i, i + 1, RegionStrength::Weak);
         }
     }
 }

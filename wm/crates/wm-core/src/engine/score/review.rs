@@ -287,20 +287,34 @@ fn has_brand_pair(chars: &[Sch]) -> bool {
     false
 }
 
-/// 分析区间 [s, e) 的闸门信号。
+/// 分析区间 [s, e) 的闸门信号（无 region 证据；诊断兼容入口）。
 pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
+    analyze_span_with_region(chars, s, e, &[])
+}
+
+/// 分析区间 [s, e) 的闸门信号（P5.9 S2：仅 **Strong** region 计入 `strong_ratio` 分子）。
+///
+/// `strong_region[i]` 为真表示第 i 个码点落在强证据区间（品牌/群聊/首发/站点/
+/// 带边界拼音/多字符罗马核心）；空白、裸 `er`、裸 `I`/`V` 一律为假。
+pub fn analyze_span_with_region(
+    chars: &[Sch],
+    s: usize,
+    e: usize,
+    strong_region: &[bool],
+) -> SpanSignals {
     let mut sig = SpanSignals {
         brand: has_brand_pair(&chars[s..e]),
         ..Default::default()
     };
     let mut prev_ws = false;
-    for sch in &chars[s..e] {
+    for (k, sch) in chars[s..e].iter().enumerate() {
         let ws = sch.orig.is_whitespace();
         if !ws || !prev_ws {
             sig.eff_len += 1;
         }
         prev_ws = ws;
-        if is_strong(sch) {
+        let in_strong = strong_region.get(s + k).copied().unwrap_or(false);
+        if is_strong(sch) || in_strong {
             sig.strong_count += 1;
         }
     }
@@ -605,5 +619,99 @@ mod tests {
         assert!(whitelist_match("049734", "049735")); // repair 汉明 1
         assert!(!whitelist_match("049734", "123456"));
         assert!(!whitelist_match("049734", "月漪")); // 非数字白名单条目不匹配
+    }
+
+    // ================ P5.9 S2：Strong region 口径断言 ================
+
+    fn strong_mask(chars: &[Sch]) -> Vec<bool> {
+        let mut hits = Vec::new();
+        crate::engine::score::families::scan_all(chars, false, true, &mut hits);
+        let mut m = vec![false; chars.len()];
+        for h in hits {
+            if h.strength == crate::engine::RegionStrength::Strong {
+                for x in m
+                    .iter_mut()
+                    .take((h.end as usize).min(chars.len()))
+                    .skip((h.start as usize).min(chars.len()))
+                {
+                    *x = true;
+                }
+            }
+        }
+        m
+    }
+
+    /// 返回 (无 region 口径 ratio, Strong region 口径 ratio)。
+    fn ratios(text: &str) -> (f32, f32) {
+        let chars = build(text);
+        let mask = strong_mask(&chars);
+        let plain = analyze_span(&chars, 0, chars.len());
+        let strong = analyze_span_with_region(&chars, 0, chars.len(), &mask);
+        (plain.strong_ratio, strong.strong_ratio)
+    }
+
+    #[test]
+    fn s2_ratio_liu_roman_all_strong() {
+        // 5 个强字 + liu(3) + VIII(4) = 12/12。
+        let (_, r) = ratios("liu芭镹邬VIII另私");
+        assert!((r - 1.0).abs() < 1e-6, "strong_ratio={r}");
+    }
+
+    #[test]
+    fn s2_ratio_extra_words_span_ge_080() {
+        // 7 强字（霖覇物揪瘤裙聊）+ ling(4) + san(3) = 14/16。
+        let (_, r) = ratios("霖覇?物ling揪san瘤裙〆聊");
+        assert!(r >= 0.80, "strong_ratio={r} 应 ≥0.80");
+    }
+
+    #[test]
+    fn s2_whitespace_does_not_lift_prose() {
+        // 纯散文单空格：Whitespace 是 Weak，不得抬高 ratio。
+        let text = "少年 独自 走在 山间 的小路上";
+        let (plain, strong) = ratios(text);
+        assert!(
+            (plain - strong).abs() < 1e-6,
+            "plain={plain} strong={strong}"
+        );
+    }
+
+    #[test]
+    fn s2_bare_er_does_not_lift() {
+        // her/very/water/other 不得因裸 er 抬高（本串实际不命中，ratio 亦不变）。
+        let (plain, strong) = ratios("her very water other");
+        assert!(
+            (plain - strong).abs() < 1e-6,
+            "plain={plain} strong={strong}"
+        );
+        // 显式构造带词边界的裸 er，仍必须是 Weak。
+        let chars = build("er 的 er 的");
+        let mask = strong_mask(&chars);
+        assert!(mask.iter().all(|&b| !b), "裸 er 不得进 strong_region");
+    }
+
+    #[test]
+    fn s2_version_and_formula_still_rejected() {
+        for text in ["V1.0.32", "cos2acos2a-sin2a"] {
+            let chars = build(text);
+            let mask = strong_mask(&chars);
+            let sig = analyze_span_with_region(&chars, 0, chars.len(), &mask);
+            assert_eq!(sig.cjk_homo, 0, "{text} homo 必须为 0");
+            assert_eq!(tier_for(&sig, &empty_wl()), Tier::C, "{text} 仍须被拒");
+        }
+    }
+
+    #[test]
+    fn s2_clean_line_ratio_below_040() {
+        // S1 唯一 clean 破线行 span：「死! 呜呜呜......  」。
+        let chars = build("死! 呜呜呜...... ");
+        let mask = strong_mask(&chars);
+        let sig = analyze_span_with_region(&chars, 0, chars.len(), &mask);
+        assert_eq!(sig.cjk_homo, 4);
+        assert_eq!(sig.eff_len, 13);
+        assert!(
+            sig.strong_ratio < 0.4,
+            "Strong 口径下 clean 行 ratio={} 必须 <0.4",
+            sig.strong_ratio
+        );
     }
 }

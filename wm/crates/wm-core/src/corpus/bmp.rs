@@ -472,7 +472,10 @@ mod tests {
         let t = tables();
         for ch in "群裙麇囷箘峮帬君聊翏陾亻".chars() {
             assert!(t.cls(ch).contains(Class::CORE), "{ch} 必须进 Class::CORE");
-            assert!(t.digit(ch).is_none(), "{ch} 不得携带数字值（EXTRA_WORDS 只解码不赋位）");
+            assert!(
+                t.digit(ch).is_none(),
+                "{ch} 不得携带数字值（EXTRA_WORDS 只解码不赋位）"
+            );
         }
         assert!(
             !t.cls('宭').contains(Class::CORE),

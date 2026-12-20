@@ -213,8 +213,8 @@ fn asset_parity_char_by_char() {
         "期望表必须由 import data/ad_scan.py 生成"
     );
     let assets = load_assets().expect("load assets");
-    let tables = BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp)
-        .expect("tables");
+    let tables =
+        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
 
     let set_of = |tag: &str| -> BTreeSet<char> {
         exp.chars
@@ -350,7 +350,9 @@ fn asset_parity_char_by_char() {
             println!("  ⚠ 已登记待裁决 extra: {allowed:?}");
         }
         if !missing.is_empty() {
-            issues.lines.push(format!("phrases: missing => {missing:?}"));
+            issues
+                .lines
+                .push(format!("phrases: missing => {missing:?}"));
         }
         if !extra.is_empty() {
             issues.lines.push(format!("phrases: extra => {extra:?}"));
