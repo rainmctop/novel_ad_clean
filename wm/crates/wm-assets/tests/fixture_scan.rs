@@ -222,6 +222,134 @@ fn golden_fp_zero_final_spans() {
     assert!(bad.is_empty(), "golden_fp 出现 final_spans: {bad:#?}");
 }
 
+/// 诊断（忽略）：打印 confirmed 未命中样本的完整拦截链。
+#[test]
+#[ignore]
+fn diag_confirmed_misses() {
+    let path = format!(
+        "{}/../../tests/fixtures/golden_wm_confirmed.jsonl",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).expect("读取 confirmed");
+    let assets = load_assets().expect("load assets");
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
+    let tables = wm_core::corpus::bmp::BmpTables::build(
+        &assets.homo,
+        &assets.cutoff,
+        &assets.fold,
+        &assets.supp,
+    )
+    .expect("tables");
+    let targets: [(&str, u32, u32); 8] = [
+        ("wm0317", 38, 47),
+        ("wm0363", 63, 72),
+        ("wm0389", 16, 25),
+        ("wm0420", 6, 16),
+        ("wm0912", 3, 18),
+        ("wm0981", 3, 15),
+        ("wm0986", 5, 18),
+        ("wm0993", 0, 12),
+    ];
+    for raw in text.lines().filter(|l| !l.trim().is_empty()) {
+        let Some(line_text) = json_str(raw, "line_text") else {
+            continue;
+        };
+        let id = json_str(raw, "id").unwrap_or_default();
+        let Some(&(_, ts, te)) = targets.iter().find(|(x, _, _)| *x == id) else {
+            continue;
+        };
+        let shadow = wm_core::corpus::shadow::Shadow::build(&line_text, &tables);
+        let out = engine.score_line(&LineCtx {
+            no: 0,
+            text: &line_text,
+            chars: &shadow.chars,
+            byte_base: 0,
+            sig: wm_core::corpus::shadow::Class::NONE,
+        });
+        println!("\n=== {id} target=[{ts},{te}) score={:.2} suspect={}", out.detail.score, out.suspect);
+        println!(
+            "  regex={:?}",
+            out.detail
+                .regex_hits
+                .iter()
+                .map(|h| (h.start, h.end, h.points))
+                .collect::<Vec<_>>()
+        );
+        let txt = |s: u32, e: u32| -> String {
+            line_text
+                .chars()
+                .skip(s as usize)
+                .take((e - s) as usize)
+                .collect()
+        };
+        println!(
+            "  raw={:?}",
+            out.raw_candidates
+                .iter()
+                .map(|s| (s.start, s.end, s.text.clone()))
+                .collect::<Vec<_>>()
+        );
+        println!(
+            "  cand={:?}",
+            out.candidates
+                .iter()
+                .map(|s| (s.start, s.end, s.text.clone()))
+                .collect::<Vec<_>>()
+        );
+        for r in &out.rejects {
+            println!("  reject [{},{}] {:?} {:?}", r.start, r.end, r.reason, r.detail);
+        }
+        for p in &out.protected {
+            println!("  protect [{},{}] {:?} {:?}", p.start, p.end, p.reason, txt(p.start, p.end));
+        }
+        for d in &out.gate_decisions {
+            let sig =
+                wm_core::engine::score::review::analyze_span(&shadow.chars, d.span.start as usize, d.span.end as usize);
+            println!(
+                "  gate [{},{}] {:?} reason={:?} homo={} digit={} exotic={} brand={} eff={} ratio={:.2} text={:?}",
+                d.span.start,
+                d.span.end,
+                d.tier,
+                d.reason,
+                sig.cjk_homo,
+                sig.digit_len,
+                sig.exotic,
+                sig.brand,
+                sig.eff_len,
+                sig.strong_ratio,
+                d.span.text
+            );
+        }
+        println!(
+            "  final={:?}",
+            out.final_spans
+                .iter()
+                .map(|s| (s.start, s.end, s.text.clone()))
+                .collect::<Vec<_>>()
+        );
+        // 逐字标志（目标区间 ±3）
+        let lo = ts.saturating_sub(3) as usize;
+        let hi = ((te + 3) as usize).min(shadow.chars.len());
+        for (i, c) in shadow.chars.iter().enumerate().take(hi).skip(lo) {
+            println!(
+                "    i={i} {:?} cls=0x{:x} strong={} normal={} cutoff={} region={}",
+                c.orig,
+                c.cls.bits(),
+                wm_core::engine::score::contrib::is_strong(c),
+                wm_core::engine::score::contrib::is_normal_cjk(c),
+                wm_core::engine::score::contrib::is_cutoff(c),
+                out.regions.iter().any(|r| {
+                    (i as u32) >= r.start && (i as u32) < r.end
+                })
+            );
+        }
+    }
+}
+
 /// 门禁：30 条人工确认水印召回 ≥95%（至少 29 条 IoU≥0.8）。
 ///
 /// 未达标时打印每条未命中样本的目标区间、实际 final 区间与边界 diff。
