@@ -151,6 +151,86 @@ fn char_cat(c: char, tables: &BmpTables) -> &'static str {
 }
 
 #[test]
+#[ignore = "P6 S2 单行闸门诊断：WM_BOOK/WM_LINE 指定"]
+fn diag_gate_line() {
+    let book = std::env::var("WM_BOOK").unwrap_or_else(|_| "anchor_zhengpai".into());
+    let line_no: usize = std::env::var("WM_LINE").expect("WM_LINE").parse().unwrap();
+    let assets = load_assets().expect("assets");
+    let tables =
+        BmpTables::build(&assets.homo, &assets.cutoff, &assets.fold, &assets.supp).expect("tables");
+    let engine = ScoreEngine {
+        whitelist: assets.whitelist.entries.clone(),
+        phrases: assets.phrases.all(),
+        ..Default::default()
+    };
+    let path = format!("{}/../../../corpus/{book}.txt", env!("CARGO_MANIFEST_DIR"));
+    let raw = std::fs::read(&path).expect("book");
+    let corpus = Corpus::prepare(&raw, &assets, &Config::default()).expect("corpus");
+    let li = line_no - 1;
+    let s = *corpus.lines.starts.get(li).expect("line") as usize;
+    let mut e = corpus
+        .lines
+        .starts
+        .get(li + 1)
+        .copied()
+        .unwrap_or(corpus.shadow.chars.len() as u32) as usize;
+    while e > s && matches!(corpus.shadow.chars[e - 1].orig, '\n' | '\r') {
+        e -= 1;
+    }
+    let chars = &corpus.shadow.chars[s..e];
+    let ltext: String = chars.iter().map(|c| c.orig).collect();
+    let out = engine.score_line(&LineCtx {
+        no: li as u32,
+        text: &ltext,
+        chars,
+        byte_base: corpus.lines.byte_starts[li],
+        sig: corpus.lines.sigs[li],
+    });
+    println!(
+        "行{line_no} score={} suspect={}",
+        out.detail.score, out.suspect
+    );
+    println!("text={ltext:?}");
+    let mask = strong_mask(chars, &out.detail.regex_hits);
+    for c in &out.candidates {
+        let sig = review::analyze_span_with_region(chars, c.start as usize, c.end as usize, &mask);
+        let t = review::tier_for(&sig, &engine.whitelist);
+        println!(
+            "  cand=[{},{})= {:?} homo={} digit={} exotic={} brand={} eff={} ratio={:.2} normal={} tier={:?}",
+            c.start,
+            c.end,
+            c.text,
+            sig.cjk_homo,
+            sig.digit_len,
+            sig.exotic,
+            sig.brand,
+            sig.eff_len,
+            sig.strong_ratio,
+            sig.normal_cjk,
+            t
+        );
+    }
+    for d in &out.gate_decisions {
+        println!(
+            "  decision=[{},{})= {:?} tier={:?} reason={:?}",
+            d.span.start, d.span.end, d.span.text, d.tier, d.reason
+        );
+    }
+    for p in &out.protected {
+        println!(
+            "  protected=[{},{})= {:?} reason={:?}",
+            p.start,
+            p.end,
+            &ltext[p.start as usize..p.end as usize],
+            p.reason
+        );
+    }
+    for f in &out.final_spans {
+        println!("  final=[{},{})= {:?}", f.start, f.end, f.text);
+    }
+}
+
+#[test]
 #[ignore = "P6.0 S3 B2 三分"]
 fn b2_triage() {
     let assets = load_assets().expect("assets");
