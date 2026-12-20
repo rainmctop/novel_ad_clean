@@ -16,6 +16,9 @@ use crate::corpus::shadow::{Class, Sch};
 use crate::engine::score::contrib::{
     is_cjk_text_punct, is_foreign_alpha, is_normal_cjk, is_strong,
 };
+use crate::engine::score::families::{
+    LIAO_CHARS, LING_CHARS, MENG_CHARS, QUN_CHARS, YI_CHARS, YUE_CHAR, YUE_CHARS,
+};
 use crate::report::Tier;
 use crate::trace::{Reject, RejectReason};
 
@@ -122,14 +125,23 @@ pub fn review_spans(
     if spans.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    // ad_prefix：is_strong || region 覆盖；foreign_prefix：外文字母。
-    let mut ad_prefix = vec![0u32; n + 1];
-    let mut foreign_prefix = vec![0u32; n + 1];
-    for i in 0..n {
-        ad_prefix[i + 1] =
-            ad_prefix[i] + u32::from(is_strong(&chars[i]) || *region_mask.get(i).unwrap_or(&false));
-        foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
+    // 前缀和缓冲跨行复用（零语义）：避免每行两次 `vec![0u32; n+1]` 堆分配。
+    thread_local! {
+        static PREFIX_SCRATCH: std::cell::RefCell<(Vec<u32>, Vec<u32>)> =
+            const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
     }
+    PREFIX_SCRATCH.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        let (ad_prefix, foreign_prefix) = &mut *guard;
+        ad_prefix.clear();
+        ad_prefix.resize(n + 1, 0);
+        foreign_prefix.clear();
+        foreign_prefix.resize(n + 1, 0);
+        for i in 0..n {
+            ad_prefix[i + 1] = ad_prefix[i]
+                + u32::from(is_strong(&chars[i]) || *region_mask.get(i).unwrap_or(&false));
+            foreign_prefix[i + 1] = foreign_prefix[i] + u32::from(is_foreign_alpha(&chars[i]));
+        }
 
     let mut kept: Vec<ReviewedSpan> = Vec::with_capacity(spans.len());
     let mut rejects: Vec<Reject> = Vec::new();
@@ -175,7 +187,8 @@ pub fn review_spans(
             rejects.push(rej);
         }
     }
-    (kept, rejects)
+        (kept, rejects)
+    })
 }
 
 // ================ 闸门分析 ================
@@ -241,9 +254,45 @@ fn match_lit(chars: &[Sch], i: usize, lit: &str) -> Option<usize> {
     Some(k)
 }
 
+/// 品牌族**成对**判定（Lingmeng / Qunliao / Brand）。
+///
+/// 只认成对出现的品牌字（间隔 ≤5，对应族匹配的 `sep(0..4)`），
+/// 避免散文里的孤立常见字（如 `林`）被当作品牌锚点。
+fn has_brand_pair(chars: &[Sch]) -> bool {
+    let mut ling: Option<usize> = None;
+    let mut qun: Option<usize> = None;
+    let mut yue: Option<usize> = None;
+    for (i, s) in chars.iter().enumerate() {
+        let c = s.orig;
+        if LING_CHARS.contains(&c) {
+            ling = Some(i);
+        }
+        if QUN_CHARS.contains(&c) {
+            qun = Some(i);
+        }
+        if c == YUE_CHAR || YUE_CHARS.contains(&c) {
+            yue = Some(i);
+        }
+        let near = |p: Option<usize>| p.is_some_and(|p| i - p <= 5);
+        if MENG_CHARS.contains(&c) && near(ling) {
+            return true;
+        }
+        if LIAO_CHARS.contains(&c) && near(qun) {
+            return true;
+        }
+        if YI_CHARS.contains(&c) && near(yue) {
+            return true;
+        }
+    }
+    false
+}
+
 /// 分析区间 [s, e) 的闸门信号。
 pub fn analyze_span(chars: &[Sch], s: usize, e: usize) -> SpanSignals {
-    let mut sig = SpanSignals::default();
+    let mut sig = SpanSignals {
+        brand: has_brand_pair(&chars[s..e]),
+        ..Default::default()
+    };
     let mut prev_ws = false;
     for sch in &chars[s..e] {
         let ws = sch.orig.is_whitespace();
@@ -380,7 +429,8 @@ pub fn tier_for(sig: &SpanSignals, whitelist: &HashSet<String>) -> Tier {
     if sig.digit_len >= 5 && sig.exotic >= 2 && (sig.brand || sig.cjk_homo >= 3) {
         return Tier::B;
     }
-    if sig.cjk_homo >= 4 && sig.eff_len >= 8 && sig.strong_ratio >= 0.5 {
+    // C 分支（P2.9 单项调整：strong_ratio 0.5 → 0.4，其余条件不变）。
+    if sig.cjk_homo >= 4 && sig.eff_len >= 8 && sig.strong_ratio >= 0.4 {
         return Tier::B;
     }
     Tier::C

@@ -45,6 +45,18 @@ pub struct ScoreDetail {
     pub punct_pts: f32,
 }
 
+/// 候选最终判定记录（**只读诊断**，不参与判定）。
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct GateDecision {
+    /// 最终求值区间。
+    pub span: Span,
+    /// 命中的保护原因（`None` 表示未被保护）。
+    pub reason: Option<ProtectReason>,
+    /// 加固闸门分级（`reason` 非空时为 `Tier::P`）。
+    pub tier: Tier,
+}
+
 /// 单行计分结果（对外 DTO）。
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -60,6 +72,8 @@ pub struct ScoreOut {
     pub final_spans: Vec<Span>,
     /// 与 `final_spans` 一一对应的加固闸门求值区间（F1 审计）。
     pub gate_eval_spans: Vec<Span>,
+    /// 每个复核候选的最终判定（诊断）。
+    pub gate_decisions: Vec<GateDecision>,
     /// 复核通过但加固闸门判 `Tier::C` 的片段数（**诊断**，不入 `final_spans`）。
     pub tier_c_count: u32,
     /// Gate1 命中（行级/段级/颜文字/无同音字）。
@@ -213,6 +227,7 @@ impl ScoreEngine {
         // ---- 5c. 最终区间 Gate1 + 加固闸门（F1：求值区间即输出区间）----
         let mut final_spans: Vec<Span> = Vec::with_capacity(kept.len());
         let mut gate_eval_spans: Vec<Span> = Vec::with_capacity(kept.len());
+        let mut gate_decisions: Vec<GateDecision> = Vec::with_capacity(kept.len());
         let mut tier_c_count: u32 = 0;
         for r in &kept {
             let (gs, ge) = (r.ns, r.ne);
@@ -223,6 +238,11 @@ impl ScoreEngine {
                 "Gate1 与 gate 必须使用同一 CJK-only homo 谓词"
             );
             if let Some(reason) = veto_for(gs, ge, &sig) {
+                gate_decisions.push(GateDecision {
+                    span: span_of(chars, gs, ge),
+                    reason: Some(reason),
+                    tier: Tier::P,
+                });
                 protected.push(ProtectHit {
                     start: gs as u32,
                     end: ge as u32,
@@ -231,6 +251,11 @@ impl ScoreEngine {
                 continue;
             }
             if let Some(reason) = gate1::check_candidate(chars, gs, ge, sig.brand) {
+                gate_decisions.push(GateDecision {
+                    span: span_of(chars, gs, ge),
+                    reason: Some(reason),
+                    tier: Tier::P,
+                });
                 protected.push(ProtectHit {
                     start: gs as u32,
                     end: ge as u32,
@@ -247,6 +272,11 @@ impl ScoreEngine {
                 cand_spans.push(original);
             }
             let tier = review::tier_for(&sig, &self.whitelist);
+            gate_decisions.push(GateDecision {
+                span: span_of(chars, gs, ge),
+                reason: None,
+                tier,
+            });
             if matches!(tier, Tier::A | Tier::B) {
                 let (fs, fe) = (r.ns, r.ne);
                 assert_eq!((gs, ge), (fs, fe), "final span 必须等于 gate 求值区间");
@@ -282,6 +312,7 @@ impl ScoreEngine {
             candidates: cand_spans,
             final_spans,
             gate_eval_spans,
+            gate_decisions,
             tier_c_count,
             protected: merge_protected(protected),
             rejects,
