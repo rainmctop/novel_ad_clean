@@ -79,44 +79,8 @@ jobs:
         run: cargo check -p wm-core --features serde,tracing --locked
 
   # ---------------------------------------------------------------- wasm
-  wasm:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: wm
-      - name: install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-      - name: wasm-pack build
-        run: wasm-pack build crates/wm-adapters/wm-wasm --target web -- --features wasm
-      - name: upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: wm-wasm-pkg
-          path: wm/crates/wm-adapters/wm-wasm/pkg
-          if-no-files-found: error
-
-  # ----------------------------------------------------------------- msrv
-  msrv:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain 1.74
-        uses: dtolnay/rust-toolchain@1.74
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: wm
-      # 验证 Cargo.toml 中 rust-version 声明真实可编译。
-      - name: check workspace
-        run: cargo check --workspace --locked
-
-  # ---------------------------------------------------------------- wasm
   # wm-wasm 是独立 workspace（根 workspace 已 exclude），lock 由本 job 生成。
+  # 注意：仓库根为 monorepo 根，wasm 产物必须落在根 `web/pkg`（consistency.mjs 依赖）。
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -138,7 +102,7 @@ jobs:
         run: cargo build --release -p wm-cli --locked
       - name: wasm-pack build
         working-directory: wm/crates/wm-adapters/wm-wasm
-        run: wasm-pack build --target web --out-dir ../../../web/pkg -- --features wasm
+        run: wasm-pack build --target web --out-dir ../../../../web/pkg -- --features wasm
       - name: size gate
         working-directory: .
         run: |
@@ -146,11 +110,11 @@ jobs:
           raw=$(stat -c%s "$f"); gz=$(gzip -c "$f" | wc -c)
           echo "raw=$raw gzip=$gz" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$raw" -le 614400
+          test "$gz" -le 256000
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: consistency
-        working-directory: .
         run: node web/test/consistency.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -160,3 +124,16 @@ jobs:
         with:
           name: wasm-cargo-lock
           path: wm/crates/wm-adapters/wm-wasm/Cargo.lock
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain 1.74
+        uses: dtolnay/rust-toolchain@1.74
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wm
+      # 验证 Cargo.toml 中 rust-version 声明真实可编译。
+      - name: check workspace
+        run: cargo check --workspace --locked
