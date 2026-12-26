@@ -111,7 +111,7 @@ jobs:
           echo "raw=$raw gzip=$gz" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$raw" -le 614400
           test "$gz" -le 256000
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: consistency
